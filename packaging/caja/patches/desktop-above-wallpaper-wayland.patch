@@ -1,0 +1,14 @@
+--- a/src/caja-desktop-window.c
++++ b/src/caja-desktop-window.c
+@@ -238,8 +238,9 @@
+         /* Before the window is first realized, set it up to be a layer surface */
+         gtk_layer_init_for_window (gtkwin);
+ 
+-        /* Order below normal windows */
+-        gtk_layer_set_layer (gtkwin, GTK_LAYER_SHELL_LAYER_BACKGROUND);
++        /* Order below normal windows, and above anything on the background
++         * layer (a wallpaper drawn on every monitor by another program) */
++        gtk_layer_set_layer (gtkwin, GTK_LAYER_SHELL_LAYER_BOTTOM);
+ 
+         gtk_layer_set_namespace (gtkwin, "desktop");
+ 

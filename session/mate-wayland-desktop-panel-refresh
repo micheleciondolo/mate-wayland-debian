@@ -191,13 +191,33 @@ def finished():
         then()
 
 
+def move_desktop(then):
+    """Bring Caja's desktop (the icons) to the chosen screen as well. Caja
+    has one desktop, labwc opens it on the screen the pointer is on, and
+    switching "show desktop icons" off and on is Caja's own way to close
+    and open it. Left alone when the user has the icons switched off."""
+    settings = Gio.Settings.new("org.mate.background")
+    if not settings.get_boolean("show-desktop-icons"):
+        then()
+        return
+
+    def on():
+        settings.set_boolean("show-desktop-icons", True)
+        Gio.Settings.sync()
+        then()
+        return False
+
+    settings.set_boolean("show-desktop-icons", False)
+    GLib.timeout_add(1000, on)
+
+
 def chosen(_button, name):
     """The pointer is on the screen of the button that was clicked, and
     that is where the panel starts."""
     log("primary screen chosen:", name)
     close_boxes()
     start_panel()
-    finished()
+    move_desktop(finished)
 
 
 def tick():

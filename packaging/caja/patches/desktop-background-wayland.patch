@@ -1,0 +1,40 @@
+--- a/eel/eel-background.c
++++ b/eel/eel-background.c
+@@ -319,11 +319,13 @@
+                *height = HeightOfScreen (gdk_x11_screen_get_xscreen (screen)) / scale;
+         }
+         else {
+-                GdkRectangle workarea = {0};
+-                gdk_monitor_get_workarea(gdk_display_get_monitor_at_window(gdk_display_get_default(),
+-                                        gtk_widget_get_window (self->details->widget)), &workarea);
+-                *width = workarea.width;
+-                *height = workarea.height;
++                /* The desktop is a layer-shell surface on one monitor:
++                 * its own size is the size to draw for. The monitor
++                 * found from the window's position is not reliable on
++                 * Wayland, where a window does not know where it is. */
++                GdkWindow *window = gtk_widget_get_window (self->details->widget);
++                *width = gdk_window_get_width (window);
++                *height = gdk_window_get_height (window);
+         }
+     }
+     else
+@@ -371,10 +373,16 @@
+     set_image_properties (self);
+ 
+     window = gtk_widget_get_window (self->details->widget);
++    /* "Root" drawing places one picture per monitor at the monitor's
++     * position in the whole layout. That is right for the X11 root window,
++     * which spans every monitor. On Wayland the desktop is a surface on a
++     * single monitor, so the picture is drawn once, filling it. */
++    gboolean root = self->details->is_desktop &&
++                    GDK_IS_X11_DISPLAY (gtk_widget_get_display (self->details->widget));
+     self->details->bg_surface = mate_bg_create_surface (self->details->bg,
+         						window, width, height,
+-        						self->details->is_desktop);
+-    self->details->unset_root_surface = self->details->is_desktop;
++        						root);
++    self->details->unset_root_surface = root;
+ 
+     self->details->bg_entire_width = width;
+     self->details->bg_entire_height = height;

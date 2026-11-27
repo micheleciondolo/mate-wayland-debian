@@ -11,10 +11,18 @@ changes made in the Appearance settings.
 Which monitor Caja's desktop is on is the compositor's choice, and Caja
 does not open it again when that monitor is switched off (a laptop's own
 screen while the lid is shut). So no monitor is left out here, and after
-the set of monitors changes Caja is asked to open its desktop again, which
-also puts it above the background drawn here: both are on the background
-layer, where the newer surface is on top.
+the set of monitors changes Caja is asked to open its desktop again. Our
+build of Caja puts its desktop on the layer above this one, so it is in
+front of the background drawn here whichever of the two was opened last.
+
+The compositor closes a surface whose monitor has gone. A window closed
+that way is drawn again as soon as its monitor is there, so a monitor that
+drops out and comes back is not left black. After any change of monitors
+the program starts itself again (see settle()).
 """
+import os
+import sys
+
 import gi
 
 gi.require_version("Gdk", "3.0")
@@ -22,6 +30,8 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("GtkLayerShell", "0.1")
 gi.require_version("MateDesktop", "2.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell, MateDesktop  # noqa: E402
+
+RESTORE = "MATE_WAYLAND_DESKTOP_WALLPAPER_RESTORE_ICONS"
 
 background = MateDesktop.BG.new()
 background.load_from_preferences()
@@ -69,53 +79,82 @@ def add_window(monitor):
     area.connect("button-press-event", on_button_press)
     window.add(area)
     window.show_all()
+    window.connect("destroy", on_window_gone, monitor)
     windows[monitor] = window
 
 
-def sync_monitors(*_args):
+def on_window_gone(window, monitor):
+    """A window closed by the compositor, not by us (we take it out of the
+    list first): look at the monitors again."""
+    if windows.get(monitor) is window:
+        del windows[monitor]
+        GLib.timeout_add(500, lambda: sync_monitors() and False)
+
+
+def current_monitors():
     display = Gdk.Display.get_default()
-    wanted = [display.get_monitor(i) for i in range(display.get_n_monitors())]
-    changed = False
+    return [display.get_monitor(i) for i in range(display.get_n_monitors())]
+
+
+def sync_monitors(*_args):
+    """A monitor came or went. Cover every monitor at once, so none is left
+    black, and start afresh when the changes have stopped (see settle())."""
+    global settle_timer
+    wanted = current_monitors()
     for monitor in list(windows):
         if monitor not in wanted:
             windows.pop(monitor).destroy()
-            changed = True
     for monitor in wanted:
         if monitor not in windows:
             add_window(monitor)
-            changed = True
-    if changed:
-        raise_caja_desktop()
+    if settle_timer:
+        GLib.source_remove(settle_timer)
+    settle_timer = GLib.timeout_add(2500, settle)
 
 
-caja_timer = 0
+settle_timer = 0
+# Set while we have Caja's desktop switched off and still owe switching it
+# back on; handed to the next run in the environment.
+icons_to_restore = os.environ.pop(RESTORE, "") == "1"
 
 
-def raise_caja_desktop():
-    """Have Caja open its desktop again, a moment after the monitors settle.
+def settle():
+    """The monitors have not changed for a moment: start this program again.
+
+    One change the user makes (shutting a lid, a monitor going to sleep) is
+    several changes here: screens go, come back, move and change size within
+    a second or two. Windows opened in the middle of that can be left on a
+    screen that is then switched off, and labwc goes on drawing such a
+    surface where that screen was: on top of another monitor's background
+    and of Caja's desktop, hiding the icons and taking the clicks. Closing
+    the connection to the compositor removes every surface of ours for
+    certain, so the program replaces itself and draws from nothing.
+    """
+    if icons_to_restore:
+        os.environ[RESTORE] = "1"
+    os.execv(sys.argv[0], sys.argv)
+
+
+def reopen_caja_desktop():
+    """Have Caja open its desktop again, on a screen that is in use.
 
     Switching "show desktop icons" off and on is Caja's own way to close and
     open the desktop; file manager windows are not touched. Left alone when
     the user has the icons switched off.
     """
-    global caja_timer
-
-    def off():
-        global caja_timer
-        caja_timer = 0
-        if not desktop_settings.get_boolean("show-desktop-icons"):
-            return False
+    global icons_to_restore
+    if desktop_settings.get_boolean("show-desktop-icons"):
+        icons_to_restore = True
         desktop_settings.set_boolean("show-desktop-icons", False)
-        GLib.timeout_add(700, on)
-        return False
+    if icons_to_restore:
+        GLib.timeout_add(1000, icons_on)
 
-    def on():
-        desktop_settings.set_boolean("show-desktop-icons", True)
-        return False
 
-    if caja_timer:
-        GLib.source_remove(caja_timer)
-    caja_timer = GLib.timeout_add(1500, off)
+def icons_on():
+    global icons_to_restore
+    icons_to_restore = False
+    desktop_settings.set_boolean("show-desktop-icons", True)
+    return False
 
 
 def redraw(*_args):
@@ -141,5 +180,7 @@ settings.connect("changed::secondary-color", reload)
 settings.connect("changed::color-shading-type", reload)
 background.connect("changed", redraw)
 background.connect("transitioned", redraw)
-sync_monitors()
+for monitor in current_monitors():
+    add_window(monitor)
+reopen_caja_desktop()
 Gtk.main()

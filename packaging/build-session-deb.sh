@@ -16,6 +16,7 @@ install -Dm644 "$here/wallpapers/mate-wayland-desktop.xml" "$root/usr/share/mate
 install -Dm644 "$here/session/lightdm-gtk-greeter.conf" "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/50-mate-wayland-desktop.conf"
 install -Dm755 "$here/session/mate-wayland-desktop-greeter-display" "$root/usr/libexec/mate-wayland-desktop-greeter-display"
 install -Dm644 "$here/session/lightdm-lid.conf" "$root/etc/lightdm/lightdm.conf.d/60-mate-wayland-desktop-lid.conf"
+install -Dm644 "$here/session/logind-lid.conf" "$root/usr/lib/systemd/logind.conf.d/50-mate-wayland-desktop-lid.conf"
 install -Dm755 "$here/session/mate-wayland-desktop-icons" "$root/usr/bin/mate-wayland-desktop-icons"
 # The logo, under the names the menu button and "about" dialogs ask for.
 for name in places/start-here places/start-here-symbolic places/distributor-logo apps/mate-wayland-desktop; do
