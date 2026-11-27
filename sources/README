@@ -1,4 +1,4 @@
-Sources of the MATE packages this project rebuilds.
+Sources of the packages this project rebuilds: the MATE packages, and labwc.
 
 For each package in packaging/packages.conf:
 
@@ -7,7 +7,8 @@ For each package in packaging/packages.conf:
   <name>_<version>.dsc             Ubuntu's description of that source
 
 Our changes are applied on top of these by packaging/<name>/adjust.sh and
-packaging/<name>/patches/. Every other package in the ISO is unmodified
+packaging/<name>/patches/. labwc is Ubuntu's own source and version with
+our patches. Every other package in the ISO is unmodified
 from Ubuntu or from Mozilla's repository (Firefox); its source is
 published there.
 
