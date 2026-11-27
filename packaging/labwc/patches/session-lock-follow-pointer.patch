@@ -1,0 +1,78 @@
+--- a/include/session-lock.h
++++ b/include/session-lock.h
+@@ -34,5 +34,6 @@
+ void session_lock_init(struct server *server);
+ void session_lock_output_create(struct session_lock_manager *manager, struct output *output);
+ void session_lock_update_for_layout_change(struct server *server);
++void session_lock_focus_under_pointer(struct server *server);
+ 
+ #endif /* LABWC_SESSION_LOCK_H */
+--- a/src/input/cursor.c
++++ b/src/input/cursor.c
+@@ -35,6 +35,7 @@
+ #include "output.h"
+ #include "resistance.h"
+ #include "resize-outlines.h"
++#include "session-lock.h"
+ #include "ssd.h"
+ #include "view.h"
+ #include "xwayland.h"
+@@ -947,6 +948,7 @@
+ 	if (notify) {
+ 		wlr_seat_pointer_notify_motion(seat->seat, time_msec, sx, sy);
+ 	}
++	session_lock_focus_under_pointer(seat->server);
+ }
+ 
+ static double get_natural_scroll_factor(struct wlr_input_device *wlr_input_device)
+--- a/src/session-lock.c
++++ b/src/session-lock.c
+@@ -4,6 +4,7 @@
+ #include <assert.h>
+ #include <wlr/types/wlr_output_layout.h>
+ #include <wlr/types/wlr_scene.h>
++#include <wlr/types/wlr_seat.h>
+ #include <wlr/types/wlr_session_lock_v1.h>
+ #include "common/mem.h"
+ #include "labwc.h"
+@@ -33,6 +34,40 @@
+ 	seat_focus_lock_surface(&manager->server->seat, focused);
+ }
+ 
++/*
++ * While locked, give the keyboard to the lock surface the pointer is on.
++ * A locker draws one surface per output and usually puts its password
++ * entry on one of them. Without this the keyboard stays with the surface
++ * that was mapped first, so a locker that moves its entry to the output
++ * the pointer is on (gtklock --follow-focus) shows an entry that cannot be
++ * typed into.
++ */
++void
++session_lock_focus_under_pointer(struct server *server)
++{
++	struct session_lock_manager *manager = server->session_lock_manager;
++	if (!manager || !manager->locked) {
++		return;
++	}
++	struct wlr_surface *surface =
++		server->seat.seat->pointer_state.focused_surface;
++	if (!surface) {
++		return;
++	}
++	surface = wlr_surface_get_root_surface(surface);
++	if (surface == manager->focused) {
++		return;
++	}
++	struct session_lock_output *output;
++	wl_list_for_each(output, &manager->lock_outputs, link) {
++		if (output->surface && output->surface->surface == surface
++				&& surface->mapped) {
++			focus_surface(manager, surface);
++			return;
++		}
++	}
++}
++
+ static void
+ refocus_output(struct session_lock_output *output)
+ {

@@ -1,0 +1,62 @@
+#!/bin/sh
+# Locks the screen (gtklock). Everything in the session that locks runs this.
+#
+# With several screens gtklock puts its password box on one of them. Its
+# --follow-focus moves the box to the screen the pointer is on, but plain
+# labwc leaves the keyboard with the first screen's lock surface, so the box
+# that is shown cannot be typed into: with follow-focus on plain labwc
+# nobody can unlock without unplugging screens. Our build of labwc moves the
+# keyboard with the pointer (packaging/labwc/patches). So follow-focus is
+# used only when the installed labwc is our build.
+#
+# Does nothing when a lock is already up. Extra arguments go to gtklock.
+#
+# The lock is watched. When gtklock ends without the password having been
+# given (it has crashed, which can happen as the machine goes to sleep
+# with the screens switched off), labwc keeps the session locked and shows
+# nothing but black on every screen, with no way in short of switching the
+# machine off. A new gtklock can take the lock over, so one is started.
+
+if ps -u "$(id -u)" -o stat=,comm= | awk '$2 == "gtklock" && $1 !~ /^Z/ { found = 1 } END { exit !found }'; then
+    exit 0
+fi
+
+follow=
+case "$(dpkg-query -W -f='${Version}' labwc 2>/dev/null)" in
+    *mwd*) follow=--follow-focus ;;
+esac
+
+state="${XDG_RUNTIME_DIR:-/tmp}/mate-wayland-desktop-lock"
+mkdir -p "$state"
+rm -f "$state/unlocked"
+
+lock_running() {
+    ps -u "$(id -u)" -o stat=,comm= | awk '$2 == "gtklock" && $1 !~ /^Z/ { found = 1 } END { exit !found }'
+}
+
+# Returns once the screen is locked; gtklock stays behind.
+start_lock() {
+    gtklock -d $follow -U "touch '$state/unlocked'" "$@"
+}
+
+start_lock "$@"
+status=$?
+
+# The watcher: ends when the password was given, starts gtklock again when
+# it is gone without that. Twenty times at most, so a gtklock that cannot
+# start does not go round for ever.
+(
+    again=0
+    while sleep 2; do
+        lock_running && continue
+        # gtklock notes the unlocking as it leaves: give that a moment.
+        [ -e "$state/unlocked" ] || sleep 1
+        [ -e "$state/unlocked" ] && exit 0
+        again=$((again + 1))
+        [ "$again" -gt 20 ] && exit 1
+        echo "$(date +%T) the lock screen ended without being unlocked; starting it again ($again)"
+        start_lock "$@"
+    done
+) >>"${XDG_STATE_HOME:-$HOME/.local/state}/mate-wayland-desktop/lock.log" 2>&1 </dev/null &
+
+exit $status

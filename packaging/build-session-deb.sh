@@ -14,6 +14,8 @@ install -Dm755 "$here/session/mate-wayland-desktop-logout" "$root/usr/bin/mate-w
 install -Dm644 "$here/wallpapers/mate-wayland-desktop.svg" "$root/usr/share/backgrounds/mate-wayland-desktop/mate-wayland-desktop.svg"
 install -Dm644 "$here/wallpapers/mate-wayland-desktop.xml" "$root/usr/share/mate-background-properties/mate-wayland-desktop.xml"
 install -Dm644 "$here/session/lightdm-gtk-greeter.conf" "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/50-mate-wayland-desktop.conf"
+install -Dm755 "$here/session/mate-wayland-desktop-greeter-display" "$root/usr/libexec/mate-wayland-desktop-greeter-display"
+install -Dm644 "$here/session/lightdm-lid.conf" "$root/etc/lightdm/lightdm.conf.d/60-mate-wayland-desktop-lid.conf"
 install -Dm755 "$here/session/mate-wayland-desktop-icons" "$root/usr/bin/mate-wayland-desktop-icons"
 # The logo, under the names the menu button and "about" dialogs ask for.
 for name in places/start-here places/start-here-symbolic places/distributor-logo apps/mate-wayland-desktop; do
@@ -25,11 +27,22 @@ for icon in "$here"/icons/status/*.svg; do
     install -Dm644 "$icon" "$root/usr/share/mate-wayland-desktop/icons-status/$(basename "$icon")"
 done
 install -Dm755 "$here/session/mate-wayland-desktop-panel-refresh" "$root/usr/bin/mate-wayland-desktop-panel-refresh"
+install -Dm644 "$here/session/mate-wayland-desktop-primary-screen.desktop" "$root/usr/share/applications/mate-wayland-desktop-primary-screen.desktop"
 install -Dm644 "$here/session/gtklock/config.ini" "$root/etc/xdg/gtklock/config.ini"
 install -Dm644 "$here/session/gtklock/style.css" "$root/etc/xdg/gtklock/style.css"
 install -Dm755 "$here/session/mate-wayland-desktop-wallpaper" "$root/usr/bin/mate-wayland-desktop-wallpaper"
 install -Dm755 "$here/session/mate-wayland-desktop-settings" "$root/usr/bin/mate-wayland-desktop-settings"
 install -Dm755 "$here/session/mate-wayland-desktop-displays" "$root/usr/bin/mate-wayland-desktop-displays"
+install -Dm755 "$here/session/mate-wayland-desktop-power" "$root/usr/bin/mate-wayland-desktop-power"
+install -Dm755 "$here/session/mate-wayland-desktop-lock" "$root/usr/bin/mate-wayland-desktop-lock"
+install -Dm755 "$here/session/mate-wayland-desktop-language" "$root/usr/bin/mate-wayland-desktop-language"
+install -Dm755 "$here/session/mate-wayland-desktop-autostart" "$root/usr/bin/mate-wayland-desktop-autostart"
+install -Dm755 "$here/session/mate-wayland-desktop-night-light" "$root/usr/bin/mate-wayland-desktop-night-light"
+install -Dm644 "$here/session/gammastep/mate-wayland-desktop-night-light.desktop" "$root/usr/share/applications/mate-wayland-desktop-night-light.desktop"
+install -Dm755 "$here/session/firewall/mate-wayland-desktop-firewall" "$root/usr/bin/mate-wayland-desktop-firewall"
+install -Dm755 "$here/session/firewall/mate-wayland-desktop-firewall-root" "$root/usr/libexec/mate-wayland-desktop-firewall-root"
+install -Dm644 "$here/session/firewall/org.mate-wayland-desktop.firewall.policy" "$root/usr/share/polkit-1/actions/org.mate-wayland-desktop.firewall.policy"
+install -Dm644 "$here/session/firewall/mate-wayland-desktop-firewall.desktop" "$root/usr/share/applications/mate-wayland-desktop-firewall.desktop"
 install -Dm755 "$here/session/mate-wayland-desktop-vm-display" "$root/usr/bin/mate-wayland-desktop-vm-display"
 install -Dm644 "$here/session/mate-wayland-desktop-vbox-display.service" "$root/usr/lib/systemd/system/mate-wayland-desktop-vbox-display.service"
 mkdir -p "$root/etc/systemd/system/multi-user.target.wants"
@@ -91,7 +104,7 @@ Architecture: all
 Maintainer: MATE Wayland Desktop <build@mate-wayland-desktop.invalid>
 Section: x11
 Priority: optional
-Depends: labwc, xwayland, mate-panel (>= 1.29.2), mate-desktop (>= 1.29.1), caja (>= 1.29.1), mate-media (>= 1.29.0), mate-applets (>= 1.28.1), mate-settings-daemon, mate-polkit, sway-notification-center, libnotify-bin, mate-themes, mate-icon-theme, yaru-theme-icon, fonts-noto-core, gsettings-desktop-schemas, swaybg, swayidle, gtklock, grim, slurp, wl-clipboard, libgtk-4-1, libadwaita-1-0, xdotool, xclip, x11-utils, fuzzel, zenity, libdecor-0-0, wireplumber, python3-gi, python3-gi-cairo, wlr-randr, gir1.2-gtk-3.0, gir1.2-gtklayershell-0.1, gir1.2-matedesktop-2.0, dbus-user-session
+Depends: labwc, xwayland, mate-panel (>= 1.29.2), mate-desktop (>= 1.29.1), caja (>= 1.29.1), mate-media (>= 1.29.0), mate-applets (>= 1.28.1), mate-settings-daemon, mate-polkit, sway-notification-center, libnotify-bin, mate-themes, mate-icon-theme, yaru-theme-icon, fonts-noto-core, gsettings-desktop-schemas, swaybg, swayidle, wlopm, gtklock, grim, slurp, wl-clipboard, libgtk-4-1, libadwaita-1-0, xdotool, xclip, x11-utils, fuzzel, zenity, libdecor-0-0, wireplumber, python3-gi, python3-gi-cairo, wlr-randr, gir1.2-gtk-3.0, gir1.2-gtklayershell-0.1, gir1.2-matedesktop-2.0, dbus-user-session
 Recommends: zenity, libdecor-0-plugin-1-gtk, playerctl, network-manager-applet, wdisplays, kanshi, libayatana-appindicator3-1, gir1.2-ayatanaappindicator3-0.1, mate-terminal, mate-control-center
 Description: MATE desktop on Wayland, using the labwc compositor
  Session entry, labwc configuration, panel layout and a Log Out helper that

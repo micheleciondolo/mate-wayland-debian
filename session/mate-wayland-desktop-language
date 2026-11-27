@@ -1,0 +1,90 @@
+#!/bin/sh
+# Installs what the system's language needs: translations, spelling,
+# Firefox's language pack, and for Chinese, Japanese and Korean a way to
+# type the language (fcitx5).
+#
+#   sudo mate-wayland-desktop-language              for the system's language
+#                                                   (LANG in /etc/default/locale)
+#   sudo mate-wayland-desktop-language de_DE        for another one
+#   mate-wayland-desktop-language --list [locale]   only show the packages
+#
+# The installer runs it at the end of an installation. It needs a network
+# connection; without one nothing is installed and it can be run later.
+# English needs nothing. It never fails an installation: every error ends
+# with a message and success.
+
+list_only=0
+if [ "${1:-}" = "--list" ]; then list_only=1; shift; fi
+
+lang=${1:-}
+if [ -z "$lang" ] && [ -r /etc/default/locale ]; then
+    lang=$(. /etc/default/locale 2>/dev/null; printf '%s' "${LANG:-}")
+fi
+lang=${lang%%.*}          # de_DE
+lang=${lang%%@*}
+code=${lang%%_*}          # de
+case "$code" in
+    ''|C|POSIX|en)
+        echo "Language '${lang:-none}': nothing to install."
+        exit 0 ;;
+esac
+
+if [ "$list_only" -eq 0 ]; then
+    if [ "$(id -u)" -ne 0 ]; then
+        echo "Run this with sudo." >&2
+        exit 0
+    fi
+    if ! apt-get update >/dev/null 2>&1; then
+        echo "No network connection: nothing installed for '$lang'."
+        echo "Run 'sudo mate-wayland-desktop-language' when connected."
+        exit 0
+    fi
+fi
+
+exists() { apt-cache show "$1" >/dev/null 2>&1; }
+
+wanted=
+add() { for p in "$@"; do exists "$p" && wanted="$wanted $p"; done; }
+
+# Ubuntu's own list for the language. Its firefox-locale-* packages belong
+# to Ubuntu's snap of Firefox and are left out; Firefox here is Mozilla's.
+if command -v check-language-support >/dev/null; then
+    for p in $(check-language-support -l "$lang" 2>/dev/null); do
+        case "$p" in
+            firefox-locale-*|thunderbird-locale-*) ;;
+            *) add "$p" ;;
+        esac
+    done
+fi
+add "language-pack-$code"
+
+# Firefox, from Mozilla's repository: firefox-l10n-de, firefox-l10n-pt-br.
+region=$(printf '%s' "$lang" | tr 'A-Z_' 'a-z-')
+if exists "firefox-l10n-$region"; then
+    add "firefox-l10n-$region"
+else
+    add "firefox-l10n-$code"
+fi
+
+# Typing. The session sets what programs need when fcitx5 is installed, and
+# fcitx5 starts with the session through its own autostart entry.
+case "$code" in
+    zh) add fcitx5 fcitx5-chinese-addons fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt6 ;;
+    ja) add fcitx5 fcitx5-mozc fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt6 ;;
+    ko) add fcitx5 fcitx5-hangul fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt6 ;;
+esac
+
+wanted=$(printf '%s\n' $wanted | sort -u | tr '\n' ' ')
+if [ -z "$(printf '%s' "$wanted" | tr -d ' ')" ]; then
+    echo "Language '$lang': no packages found."
+    exit 0
+fi
+
+echo "Language '$lang':$wanted" | tr -s ' '
+[ "$list_only" -eq 1 ] && exit 0
+
+# shellcheck disable=SC2086
+if ! DEBIAN_FRONTEND=noninteractive apt-get -y install $wanted; then
+    echo "Some packages for '$lang' could not be installed."
+fi
+exit 0

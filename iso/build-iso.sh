@@ -207,6 +207,26 @@ fi
 install -Dm644 "$here/firefox/policies.json" "$chroot/etc/firefox/policies/policies.json"
 install -Dm644 "$here/firefox/mimeapps.list" "$chroot/etc/xdg/mimeapps.list"
 
+# Snap is not installed behind the user's back. Ubuntu's "firefox" package
+# (and a few others) only installs a snap, and automatic updates took it for
+# a newer Firefox: they treat Mozilla's repository as absent unless it is
+# listed for them. So, as Linux Mint does, apt may not install snapd until
+# the user removes nosnap.pref (the file says how), and automatic updates
+# take Firefox from Mozilla's repository.
+install -Dm644 "$here/apt/nosnap.pref" "$chroot/etc/apt/preferences.d/nosnap.pref"
+install -Dm644 "$here/apt/51mate-wayland-desktop-mozilla" "$chroot/etc/apt/apt.conf.d/51mate-wayland-desktop-mozilla"
+
+# Night light is switched from our own "Night Light" menu entry (session
+# package). gammastep's two entries, which run it by the clock and by
+# location, are kept out of the menu. So is gufw's own entry, which cannot
+# open its window under labwc; ours (session package) starts it.
+for f in gammastep gammastep-indicator gufw; do
+    if [ -f "$chroot/usr/share/applications/$f.desktop" ]; then
+        grep -q '^NoDisplay=' "$chroot/usr/share/applications/$f.desktop" ||
+            echo 'NoDisplay=true' >> "$chroot/usr/share/applications/$f.desktop"
+    fi
+done
+
 # The labwc package ships a bare "labwc" session; keep it off the login
 # screen's session list (a diversion survives package upgrades).
 in_chroot dpkg-divert --quiet --rename --divert /usr/share/wayland-sessions/labwc.desktop.hidden \

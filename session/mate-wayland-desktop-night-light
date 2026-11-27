@@ -1,0 +1,53 @@
+#!/bin/sh
+# Night light: warmer screen colours, switched on and off by the user.
+#
+#   mate-wayland-desktop-night-light          switch: on if off, off if on
+#   mate-wayland-desktop-night-light on|off
+#
+# Nothing happens by the clock and no location is used. The colour is 5000 K;
+# another value (1000 to 6500, lower is warmer) can be put, as a number alone,
+# in ~/.config/mate-wayland-desktop/night-light. It lasts until switched off
+# or the end of the session.
+#
+# gammastep holds the screens' colour tables for as long as it runs, so "on"
+# is a gammastep process and "off" is ending it.
+
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/mate-wayland-desktop/night-light"
+temp=5000
+if [ -r "$conf" ]; then
+    read -r value < "$conf" || true
+    case "$value" in
+        ''|*[!0-9]*) ;;
+        *) [ "$value" -ge 1000 ] && [ "$value" -le 6500 ] && temp=$value ;;
+    esac
+fi
+
+say() {
+    command -v notify-send >/dev/null || return 0
+    notify-send -a "Night Light" -t 1500 -i "$2" \
+        -h string:x-canonical-private-synchronous:mate-wayland-desktop-night-light "$1"
+}
+
+is_on() { pgrep -u "$(id -u)" -x gammastep >/dev/null; }
+
+turn_off() {
+    pkill -u "$(id -u)" -x gammastep
+    say "Night light off" weather-clear
+}
+
+turn_on() {
+    setsid gammastep -m wayland -P -O "$temp" >/dev/null 2>&1 &
+    sleep 0.5
+    if is_on; then
+        say "Night light on" weather-clear-night
+    else
+        say "Night light is not available on this screen" dialog-warning
+    fi
+}
+
+case "${1:-}" in
+    on)  is_on || turn_on ;;
+    off) is_on && turn_off ;;
+    *)   if is_on; then turn_off; else turn_on; fi ;;
+esac
+exit 0

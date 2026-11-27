@@ -6,6 +6,7 @@ labwc
 xwayland
 swaybg
 swayidle
+wlopm
 gtklock
 grim
 slurp
@@ -63,6 +64,8 @@ mpv
 # Login screen
 lightdm
 lightdm-gtk-greeter
+# xrandr, for the login screen with a shut lid (session package).
+x11-xserver-utils
 xserver-xorg-core
 xserver-xorg-input-libinput
 
@@ -129,3 +132,33 @@ libavcodec62
 
 # Web browser, from Mozilla's repository (iso/firefox/mozilla.sources)
 firefox
+
+# Printing. Printers of the last ten years or so need no driver: they
+# announce themselves on the network (found through avahi) or over USB
+# (ipp-usb) and appear in the Print dialog. system-config-printer is the
+# window for adding one by hand. cups-browsed is left out: it is not needed
+# for this and has a history of serious faults.
+cups
+cups-filters
+ipp-usb
+avahi-daemon
+system-config-printer
+
+# Disks: format, partition, check a drive, write an image.
+gnome-disk-utility
+
+# A window for the firewall (ufw is in the base list).
+gufw
+
+# Power profiles (power saver, balanced, performance), switched with
+# powerprofilesctl.
+power-profiles-daemon
+
+# Night light: warmer colours when the user switches it on ("Night Light"
+# in the menu, session package). gammastep sets the colours; nothing runs by
+# the clock.
+gammastep
+
+# check-language-support: names the packages a language needs
+# (mate-wayland-desktop-language, run by the installer).
+language-selector-common

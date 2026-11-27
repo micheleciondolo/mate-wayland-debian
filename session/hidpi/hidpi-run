@@ -40,7 +40,9 @@
 #                 output with the largest scale)
 #   -g WxH        window size on the desktop when not fullscreen, e.g. 1400x900
 #                 (default: as large as the screen allows)
-#   -s SCALE      HiDPI scale, integer (default 2 = 200%)
+#   -s SCALE      HiDPI scale, integer (default: the scale of the most-scaled
+#                 screen in use; when no screen is scaled nothing can be
+#                 blurry, and the program is started the ordinary way)
 #   --no-fill     do not keep the app's main window pinned to fill the surface
 #   --no-clip     do not bridge the clipboard
 #
@@ -49,7 +51,7 @@ set -u
 
 OUTPUT=""
 GEOM=""
-SCALE="2"
+SCALE=""
 FULLSCREEN=""
 DO_FILL=1
 DO_CLIP=1
@@ -69,7 +71,7 @@ while [ $# -gt 0 ]; do
         -s|--scale) SCALE="$2"; shift ;;
         --no-fill) DO_FILL="" ;;
         --no-clip) DO_CLIP="" ;;
-        -h|--help) sed -n '2,45p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,47p' "$0"; exit 0 ;;
         --) shift; EXPLICIT=1; break ;;
         -*) echo "hidpi-run: unknown option '$1'" >&2; exit 2 ;;
         *) break ;;
@@ -84,7 +86,7 @@ if [ -n "$CREATE" ]; then
     [ -n "$FULLSCREEN" ]           && dopts="$dopts -f"
     [ -n "$OUTPUT" ]               && dopts="$dopts -o $OUTPUT"
     [ -n "$GEOM" ]                 && dopts="$dopts -g $GEOM"
-    [ "$SCALE" != "2" ]            && dopts="$dopts -s $SCALE"
+    [ -n "$SCALE" ]                && dopts="$dopts -s $SCALE"
     [ -z "$DO_FILL" ]              && dopts="$dopts --no-fill"
     [ -z "$DO_CLIP" ]              && dopts="$dopts --no-clip"
     here=$(dirname "$0")
@@ -156,12 +158,47 @@ run_plain() {
     if [ -n "$EXPLICIT" ]; then "$@"; else sh -c "$CMD"; fi
 }
 
-fall_back() {     # $1 = what went wrong; then the original arguments
-    why=$1; shift
-    [ -n "$FALLBACK" ] || return 0
+program_name() {
     name=""
     [ -n "$DF" ] && name=$(grep -m1 '^Name=' "$DF" | cut -d= -f2-)
     [ -z "$name" ] && name=$(basename "${CMD%% *}")
+    printf '%s\n' "$name"
+}
+
+# The scale of the most-scaled screen that is switched on, rounded up
+# (2 when it cannot be read).
+most_scaled() {
+    wlr-randr 2>/dev/null | awk '
+        /^[^ ]/       { on = 1 }
+        /Enabled: no/ { on = 0 }
+        /Scale:/      { if (on && $2 + 0 > best) best = $2 + 0 }
+        END           { s = int(best); if (s < best) s++; print (best > 0) ? s : 2 }'
+}
+
+# A program started the ordinary way because no screen was scaled is blurry
+# on a scaled screen that is switched on later (a laptop's lid opened), and a
+# running program cannot be changed over: say so, once, when that happens.
+# Ends with this script, that is, with the program.
+tell_when_scaled() {
+    command -v notify-send >/dev/null 2>&1 || return 0
+    name=$(program_name)
+    (
+        while sleep 5; do
+            kill -0 $$ 2>/dev/null || exit 0
+            [ "$(most_scaled)" -gt 1 ] 2>/dev/null || continue
+            notify-send -a "HiDPI Launcher" -i preferences-desktop-display \
+                "$name: restart it to make it sharp" \
+                "It was started when no screen was scaled, and is blurry on the screen that is on now. Close it and start it again." 2>/dev/null
+            exit 0
+        done
+    ) >/dev/null 2>&1 &
+    TELL=$!
+}
+
+fall_back() {     # $1 = what went wrong; then the original arguments
+    why=$1; shift
+    [ -n "$FALLBACK" ] || return 0
+    name=$(program_name)
     command -v notify-send >/dev/null 2>&1 && notify-send -a "HiDPI Launcher" \
         -i preferences-desktop-display "$name: started the ordinary way" \
         "$why The HiDPI Launcher can remove or redo the fix." 2>/dev/null
@@ -209,6 +246,35 @@ if [ -n "$NATIVE" ]; then
     fi
     exit "$rc"
 fi
+
+# ---- The scale; nothing to do on screens that are not scaled ----------------
+# With no -s, the scale is that of the most-scaled screen in use, rounded up.
+# When that is 1 (a laptop on plain external monitors with its own panel off,
+# say) an X11 window is not enlarged by the compositor, so it is sharp as it
+# is -- and drawing it at double size would only make it huge (at -s 2 on a
+# scale-1 monitor everything in the window is twice the size). The program is
+# then started the ordinary way, and a notification follows if a scaled
+# screen is switched on while it runs (tell_when_scaled). DISPLAY is checked first: a process started
+# with a bad value (not ":N") passes it on, and X11 programs then cannot open.
+if [ -z "$SCALE" ]; then
+    SCALE=$(most_scaled)
+    [ -n "$SCALE" ] || SCALE=2
+    if [ "$SCALE" -le 1 ]; then
+        case "${DISPLAY:-}" in
+            :[0-9]*) ;;
+            *) for s in /tmp/.X11-unix/X*; do
+                   [ -S "$s" ] && { DISPLAY=":${s##*/X}"; export DISPLAY; break; }
+               done ;;
+        esac
+        TELL=""
+        tell_when_scaled
+        run_plain "$@"
+        rc=$?
+        [ -n "$TELL" ] && kill "$TELL" 2>/dev/null
+        exit $rc
+    fi
+fi
+case "$SCALE" in ''|*[!0-9]*|0) echo "hidpi-run: -s wants a whole number, e.g. 2" >&2; exit 2 ;; esac
 
 # ---- Name and icon for the taskbar -----------------------------------------
 # Xwayland calls its window "Xwayland on :N" with a generic application id, so

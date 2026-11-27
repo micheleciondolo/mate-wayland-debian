@@ -1,0 +1,7 @@
+// Firefox comes from Mozilla's repository (/etc/apt/sources.list.d/
+// mozilla.sources). Automatic updates only take packages from the origins
+// listed for them and treat every other repository as absent. Without this
+// line Firefox would get no automatic security updates, and the only
+// "firefox" the updater could see would be Ubuntu's package of that name,
+// which installs the snap instead.
+Unattended-Upgrade::Origins-Pattern:: "site=packages.mozilla.org";

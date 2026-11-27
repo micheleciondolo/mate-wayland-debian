@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Set Primary Screen
+Comment=Choose which screen shows the panel
+Keywords=monitor;display;panel;primary;screen;
+Exec=mate-wayland-desktop-panel-refresh --ask
+Icon=video-display
+Terminal=false
+Categories=GTK;Utility;Settings;HardwareSettings;

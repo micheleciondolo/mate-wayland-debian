@@ -28,20 +28,34 @@ rm -rf "$name"-*/
 
 apt-get build-dep -y "$name"
 
-# Ubuntu's packaging, then swap in the newer upstream source.
 apt-get source "$name"
-[ -f "$tarball" ] || curl -fL -o "$tarball" "$url"
-old=$(ls -d "$name"-*/ | head -1)
-(cd "$old" && uupdate --no-symlink -v "$version" "../$tarball" </dev/null)
+if [ -f "$here/$name/ubuntu-source" ]; then
+    # Ubuntu's source as it is (its version must be the one in
+    # packages.conf); only our patches are added.
+    keep_ubuntu_source=1
+    [ -d "$name-$version" ] || { echo "Ubuntu's $name is not version $version" >&2; exit 1; }
+else
+    # Ubuntu's packaging, then swap in the newer upstream source.
+    keep_ubuntu_source=0
+    [ -f "$tarball" ] || curl -fL -o "$tarball" "$url"
+    old=$(ls -d "$name"-*/ | head -1)
+    (cd "$old" && uupdate --no-symlink -v "$version" "../$tarball" </dev/null)
+fi
 cd "$name-$version"
 
 # Our builds carry our own version suffix, so they are never mistaken for
-# Ubuntu's packages: <upstream>-0mwd<revision>.
-sed -i "1s/($version-[^)]*)/($version-0mwd$revision)/" debian/changelog
-head -1 debian/changelog | grep -q "($version-0mwd$revision)"
+# Ubuntu's packages: <upstream>-0mwd<revision>. That sorts below Ubuntu's
+# own revisions of the same upstream version, which is right for a newer
+# upstream release but would let apt put Ubuntu's package back over a
+# rebuild of the same version; those get -99mwd<revision>.
+tag=0mwd
+[ "$keep_ubuntu_source" -eq 1 ] && tag=99mwd
+sed -i "1s/($version-[^)]*)/($version-$tag$revision)/" debian/changelog
+head -1 debian/changelog | grep -q "($version-$tag$revision)"
 
-# Ubuntu's patches were written for the old version.
-rm -rf debian/patches
+# Ubuntu's patches were written for the old version. (With Ubuntu's own
+# source they are already applied and stay.)
+[ "$keep_ubuntu_source" -eq 1 ] || rm -rf debian/patches
 
 # Newer releases add files and library symbols the old packaging does not
 # list; do not fail the build over them.

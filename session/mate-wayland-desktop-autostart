@@ -1,0 +1,122 @@
+#!/usr/bin/python3
+"""Starts the user's and the system's "Startup Applications".
+
+Programs ask to be started at login with a .desktop file in an autostart
+folder (~/.config/autostart for the user's own, /etc/xdg/autostart for
+installed packages). On X11 mate-session-manager runs them. This session
+has no session manager, and labwc only runs its own autostart script, so
+without this helper those entries are never started: a program's "start at
+login" switch does nothing.
+
+Run once, at the end of labwc/autostart. Follows the Desktop Application
+Autostart Specification: the user's file replaces a system one of the same
+name, Hidden=true switches an entry off, OnlyShowIn and NotShowIn are
+honoured for MATE, and TryExec must exist.
+
+The session starts some of these programs itself, earlier and with the
+right options; those entries are left out here (ALREADY_STARTED).
+"""
+import os
+import sys
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+try:
+    gi.require_version("GioUnix", "2.0")
+    from gi.repository import GioUnix
+    DesktopAppInfo = GioUnix.DesktopAppInfo
+except (ValueError, ImportError):
+    DesktopAppInfo = Gio.DesktopAppInfo
+
+ALREADY_STARTED = {
+    "at-spi-dbus-bus.desktop",          # started on demand over D-Bus
+    "blueman.desktop",
+    "mate-settings-daemon.desktop",
+    "nm-applet.desktop",
+    "polkit-mate-authentication-agent-1.desktop",
+    "swaync.desktop",
+}
+
+
+def log(*words):
+    print(*words, flush=True)
+
+
+def autostart_dirs():
+    """Most important first."""
+    home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    system = (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":")
+    return [os.path.join(d, "autostart") for d in [home] + system if d]
+
+
+def entries():
+    """{file name: path}, the first folder that has a name wins."""
+    found = {}
+    for folder in autostart_dirs():
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for name in names:
+            if name.endswith(".desktop") and name not in found:
+                found[name] = os.path.join(folder, name)
+    return found
+
+
+def wanted(path):
+    keys = GLib.KeyFile()
+    try:
+        keys.load_from_file(path, GLib.KeyFileFlags.NONE)
+    except GLib.Error as err:
+        return None, "unreadable: %s" % err.message
+
+    def get(key, kind="string"):
+        try:
+            if kind == "boolean":
+                return keys.get_boolean("Desktop Entry", key)
+            return keys.get_string("Desktop Entry", key)
+        except GLib.Error:
+            return None
+
+    if get("Hidden", "boolean"):
+        return None, "switched off (Hidden)"
+    if get("X-MATE-Autostart-enabled", "boolean") is False:
+        return None, "switched off in Startup Applications"
+    if get("X-GNOME-Autostart-enabled", "boolean") is False:
+        return None, "switched off (X-GNOME-Autostart-enabled)"
+    only = [d for d in (get("OnlyShowIn") or "").split(";") if d]
+    if only and "MATE" not in only:
+        return None, "only for " + ", ".join(only)
+    if "MATE" in (get("NotShowIn") or "").split(";"):
+        return None, "not for MATE"
+    app = DesktopAppInfo.new_from_filename(path)
+    if app is None:
+        return None, "nothing to run (no Exec, or TryExec not found)"
+    return app, None
+
+
+def main():
+    for name, path in sorted(entries().items()):
+        if name in ALREADY_STARTED:
+            log("left out, the session starts it:", name)
+            continue
+        app, reason = wanted(path)
+        if app is None:
+            log("not started:", name, "-", reason)
+            continue
+        if "--list" in sys.argv[1:]:
+            log("would start:", name, "-", app.get_commandline())
+            continue
+        try:
+            app.launch([], None)
+            log("started:", name, "-", app.get_commandline())
+        except GLib.Error as err:
+            log("failed:", name, "-", err.message)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

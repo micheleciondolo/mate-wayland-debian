@@ -26,6 +26,14 @@ if [ -r /etc/default/keyboard ]; then
     [ -n "${XKBOPTIONS:-}" ] && export XKB_DEFAULT_OPTIONS="$XKBOPTIONS"
 fi
 
+# Typing Chinese, Japanese or Korean: when fcitx5 is installed (see
+# mate-wayland-desktop-language), X11 and Qt programs are told to use it.
+# GTK programs on Wayland find it through the compositor and need nothing.
+if command -v fcitx5 >/dev/null 2>&1; then
+    export XMODIFIERS=@im=fcitx
+    export QT_IM_MODULE=fcitx
+fi
+
 log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/mate-wayland-desktop"
 mkdir -p "$log_dir"
 

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Firewall Configuration
+Comment=An easy way to configure your firewall
+Keywords=gufw;security;firewall;network;
+Categories=GTK;Settings;Security;
+Exec=mate-wayland-desktop-firewall
+Icon=gufw
+Terminal=false

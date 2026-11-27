@@ -1,0 +1,25 @@
+#!/bin/sh
+# Login screen on a laptop whose lid is shut: switch the laptop's own screen
+# off, so the login box is on a screen that can be seen.
+#
+# LightDM runs this as root when the X server of the login screen has
+# started (display-setup-script), with DISPLAY set. It only acts when all of
+# these hold: the lid is shut, X has a laptop screen (eDP, LVDS or DSI), and
+# X has at least one other connected screen. In every other case, and on any
+# error, it changes nothing: a login screen on the wrong screen is better
+# than none.
+#
+# The MATE Wayland session that follows the login sets up the screens
+# itself (mate-wayland-desktop-displays); nothing done here carries over.
+
+grep -qs closed /proc/acpi/button/lid/*/state || exit 0
+command -v xrandr >/dev/null || exit 0
+
+screens=$(xrandr --query 2>/dev/null) || exit 0
+internal=$(printf '%s\n' "$screens" | awk '$2 == "connected" && $1 ~ /^(eDP|LVDS|DSI)/ { print $1; exit }')
+external=$(printf '%s\n' "$screens" | awk '$2 == "connected" && $1 !~ /^(eDP|LVDS|DSI)/ { print $1; exit }')
+
+if [ -n "$internal" ] && [ -n "$external" ]; then
+    xrandr --output "$internal" --off || true
+fi
+exit 0

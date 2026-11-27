@@ -6,34 +6,297 @@ itself one pixel short, which leaves a stray line along the panel's edge
 (and sometimes a focus outline around the menu bar) until it is restarted.
 This restarts it once the layout has settled.
 
-Remove this helper, its line in labwc/autostart and its entry in
-packaging/build-session-deb.sh once the panel is fixed.
+The old panel is stopped first, by force if need be, and only then is the
+new one started. "mate-panel --replace" is not enough: when a monitor goes
+away the running panel can get stuck in a loop (a full processor core, and
+memory growing by gigabytes). A stuck panel does not leave when asked, and
+it keeps the bus names of the applets that live inside it, so the new
+panel answers with "The panel encountered a problem while loading
+NotificationAreaAppletFactory::NotificationArea" and has no notification
+area.
+
+Which screen the panel is on: the panel does not say which screen it
+wants, and labwc puts it on the screen the pointer is on when it starts.
+After a change that leaves more than one screen, a small box is therefore
+shown on every screen with one button, "Make this the primary screen". A click on it
+restarts the panel, which then starts on that screen, because the pointer
+is there. Without a click the boxes go away after half a minute (not
+counted while the session is locked) and the panel stays where it is.
+
+    mate-wayland-desktop-panel-refresh         started with the session
+    mate-wayland-desktop-panel-refresh --ask   show the boxes now (menu
+                                               entry "Set Primary Screen")
+
+The edge each panel is on: after a change of screens a panel can come back
+saved on another edge (the bottom panel as a second top panel, with "top"
+saved as its edge). So the edge of every panel is remembered while nothing
+is going on; a
+change of edge that turns up from a change of screens until a quarter of a
+minute after the panel's start is taken back. A change at any other time
+is the user's (the panel's Properties window) and is kept.
+
+Remove the restart, but not the boxes, once the panel is fixed.
 """
+import os
+import signal
+import time
+
 import gi
+
+import subprocess
+import sys
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell  # noqa: E402
 
 pending = 0
+ASK_SECONDS = 30
+boxes = {"windows": [], "timer": 0, "left": 0, "then": None}
+SETTLE_SECONDS = 15
+edges = {"settings": {}, "known": {}, "busy": 0}
 
 
-def restart_panel():
+def log(*words):
+    print(time.strftime("%H:%M:%S"), *words, flush=True)
+
+
+def running(wanted):
+    """Process ids of this user's running processes of that name. Ended
+    processes that have not been collected yet (zombies) do not count."""
+    found = []
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            if os.stat("/proc/" + name).st_uid != os.getuid():
+                continue
+            with open("/proc/%s/stat" % name) as stat:
+                fields = stat.read().rsplit(")", 1)
+            command = fields[0].split("(", 1)[1]
+            state = fields[1].split()[0]
+        except (OSError, IndexError):
+            continue
+        if command == wanted and state != "Z":
+            found.append(int(name))
+    return found
+
+
+def panels():
+    return running("mate-panel")
+
+
+def send(pids, sig):
+    for pid in pids:
+        try:
+            os.kill(pid, sig)
+        except OSError:
+            pass
+
+
+def stop_panels():
+    """Ask every panel to end; after two seconds, end what is left."""
+    send(panels(), signal.SIGTERM)
+    for _ in range(20):
+        if not panels():
+            return
+        time.sleep(0.1)
+    left = panels()
+    log("panel did not end when asked, ended by force:", left)
+    send(left, signal.SIGKILL)
+    for _ in range(20):
+        if not panels():
+            return
+        time.sleep(0.1)
+
+
+def watch_edges():
+    """Remember the edge of every panel, and hear of changes."""
+    try:
+        ids = Gio.Settings.new("org.mate.panel").get_strv("toplevel-id-list")
+    except GLib.Error:
+        return
+    for ident in ids:
+        if ident in edges["settings"]:
+            continue
+        settings = Gio.Settings.new_with_path(
+            "org.mate.panel.toplevel",
+            "/org/mate/panel/toplevels/%s/" % ident)
+        edges["settings"][ident] = settings
+        edges["known"][ident] = settings.get_string("orientation")
+        settings.connect("changed::orientation", edge_changed, ident)
+
+
+def edge_changed(settings, _key, ident):
+    edge = settings.get_string("orientation")
+    if edge == edges["known"].get(ident):
+        return
+    if edges["busy"]:
+        log("panel", ident, "went to the", edge,
+            "edge during a change of screens: to be taken back")
+        return
+    log("panel", ident, "is now on the", edge, "edge")
+    edges["known"][ident] = edge
+
+
+def restore_edges():
+    for ident, settings in edges["settings"].items():
+        known = edges["known"][ident]
+        if settings.get_string("orientation") != known:
+            log("panel", ident, "put back on the", known, "edge")
+            settings.set_string("orientation", known)
+    Gio.Settings.sync()
+
+
+def busy():
+    """From now until a while after the panel's start, a change of edge is
+    not the user's."""
+    if edges["busy"]:
+        GLib.source_remove(edges["busy"])
+    edges["busy"] = GLib.timeout_add_seconds(SETTLE_SECONDS, settled_down)
+
+
+def settled_down():
+    edges["busy"] = 0
+    restore_edges()
+    return False
+
+
+def start_panel():
+    busy()
+    stop_panels()
+    restore_edges()
+    log("starting the panel")
+    GLib.spawn_command_line_async("mate-panel")
+
+
+def locked():
+    """True while the lock screen is up."""
+    return bool(running("gtklock"))
+
+
+def close_boxes():
+    if boxes["timer"]:
+        GLib.source_remove(boxes["timer"])
+        boxes["timer"] = 0
+    for window in boxes["windows"]:
+        window.destroy()
+    boxes["windows"] = []
+
+
+def finished():
+    then, boxes["then"] = boxes["then"], None
+    if then:
+        then()
+
+
+def chosen(_button, name):
+    """The pointer is on the screen of the button that was clicked, and
+    that is where the panel starts."""
+    log("primary screen chosen:", name)
+    close_boxes()
+    start_panel()
+    finished()
+
+
+def tick():
+    if locked():
+        return True
+    boxes["left"] -= 1
+    if boxes["left"] <= 0:
+        log("no screen chosen, the panel stays where it is")
+        boxes["timer"] = 0
+        close_boxes()
+        finished()
+        return False
+    for window in boxes["windows"]:
+        window.countdown.set_text(
+            "Closes in %d seconds" % boxes["left"])
+    return True
+
+
+def ask(then=None):
+    """A box on every screen; nothing when there is only one."""
+    close_boxes()
+    boxes["then"] = then
+    display = Gdk.Display.get_default()
+    monitors = [display.get_monitor(n)
+                for n in range(display.get_n_monitors())]
+    if len(monitors) < 2:
+        finished()
+        return
+    for monitor in monitors:
+        area = monitor.get_geometry()
+        name = "%s at %d,%d" % (monitor.get_model() or "screen",
+                                area.x, area.y)
+        window = Gtk.Window()
+        GtkLayerShell.init_for_window(window)
+        GtkLayerShell.set_namespace(window, "mate-wayland-desktop-primary-screen")
+        GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_monitor(window, monitor)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_border_width(24)
+        title = Gtk.Label()
+        title.set_markup("<b>Primary screen</b>")
+        box.pack_start(title, False, False, 0)
+        box.pack_start(
+            Gtk.Label(label="Show the panel on this screen?"), False, False, 0)
+        button = Gtk.Button(label="Make this the primary screen")
+        button.connect("clicked", chosen, name)
+        box.pack_start(button, False, False, 0)
+        window.countdown = Gtk.Label()
+        window.countdown.get_style_context().add_class("dim-label")
+        box.pack_start(window.countdown, False, False, 0)
+        frame = Gtk.Frame()
+        frame.add(box)
+        window.add(frame)
+        window.show_all()
+        boxes["windows"].append(window)
+    boxes["left"] = ASK_SECONDS + 1
+    tick()
+    boxes["timer"] = GLib.timeout_add_seconds(1, tick)
+    log("asked for the primary screen on", len(monitors), "screens")
+
+
+def settled():
     global pending
     pending = 0
-    GLib.spawn_command_line_async("mate-panel --replace")
+    start_panel()
+    ask()
     return False
 
 
 def on_monitors_changed(*_args):
-    """Several events arrive for one change; act once, after they stop."""
+    """Several events arrive for one change; act once, after they stop.
+    Boxes are closed at once: one of them may be on a screen that has just
+    gone."""
     global pending
+    busy()
+    close_boxes()
+    boxes["then"] = None
     if pending:
         GLib.source_remove(pending)
-    pending = GLib.timeout_add(1500, restart_panel)
+    pending = GLib.timeout_add(1500, settled)
 
 
-display = Gdk.Display.get_default()
-display.connect("monitor-added", on_monitors_changed)
-display.connect("monitor-removed", on_monitors_changed)
-Gtk.main()
+def main():
+    watch_edges()
+    if "--ask" in sys.argv[1:]:
+        ask(then=Gtk.main_quit)
+        if boxes["windows"]:
+            Gtk.main()
+        else:
+            subprocess.call([
+                "notify-send", "-a", "Set Primary Screen", "-i", "video-display",
+                "Set Primary Screen", "Only one screen is in use."])
+        return 0
+    display = Gdk.Display.get_default()
+    display.connect("monitor-added", on_monitors_changed)
+    display.connect("monitor-removed", on_monitors_changed)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

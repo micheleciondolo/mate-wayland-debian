@@ -1,0 +1,10 @@
+#!/bin/sh
+# Open the firewall window (gufw).
+#
+# gufw runs as root, started through pkexec, which hands on nothing of the
+# session but DISPLAY. Under labwc that is not enough: the X server of the
+# session (Xwayland) only accepts the logged-in user, so gufw ends with
+# "cannot open display". Here the name of the session's Wayland display is
+# handed on instead, and the root half (mate-wayland-desktop-firewall-root)
+# opens gufw on it.
+exec pkexec /usr/libexec/mate-wayland-desktop-firewall-root "${WAYLAND_DISPLAY:-wayland-0}"

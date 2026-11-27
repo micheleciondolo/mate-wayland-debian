@@ -1,0 +1,120 @@
+--- a/docs/labwc-config.5.scd
++++ b/docs/labwc-config.5.scd
+@@ -471,6 +471,14 @@
+ 
+ 	The default value for both parameters is 20 pixels.
+ 
++*<resistance><pointerEdgeStrength>*
++	Hold the pointer at the edge between two outputs until it has been
++	pushed this many further pixels against that edge. This lets the
++	pointer rest against the edge of an output without slipping onto the
++	next one. Moving away from the edge, or along it, forgets the push so
++	far. Not applied while a window is being moved or resized. A value of
++	zero disables it. Default is 0.
++
+ *<resistance><unSnapThreshold>*
+ 	Sets the movement of cursor in pixel required for a tiled or maximized
+ 	window to be moved with an interactive move. Default is 20.
+--- a/include/config/rcxml.h
++++ b/include/config/rcxml.h
+@@ -147,6 +147,7 @@
+ 	/* resistance */
+ 	int screen_edge_strength;
+ 	int window_edge_strength;
++	int pointer_edge_strength;
+ 	int unsnap_threshold;
+ 	int unmaximize_threshold;
+ 
+--- a/src/config/rcxml.c
++++ b/src/config/rcxml.c
+@@ -1175,6 +1175,8 @@
+ 		rc.screen_edge_strength = atoi(content);
+ 	} else if (!strcasecmp(nodename, "windowEdgeStrength.resistance")) {
+ 		rc.window_edge_strength = atoi(content);
++	} else if (!strcasecmp(nodename, "pointerEdgeStrength.resistance")) {
++		rc.pointer_edge_strength = atoi(content);
+ 	} else if (!strcasecmp(nodename, "unSnapThreshold.resistance")) {
+ 		rc.unsnap_threshold = atoi(content);
+ 	} else if (!strcasecmp(nodename, "unMaximizeThreshold.resistance")) {
+@@ -1472,6 +1474,7 @@
+ 	rc.kb_layout_per_window = false;
+ 	rc.screen_edge_strength = 20;
+ 	rc.window_edge_strength = 20;
++	rc.pointer_edge_strength = 0;
+ 	rc.unsnap_threshold = 20;
+ 	rc.unmaximize_threshold = 150;
+ 
+--- a/src/input/cursor.c
++++ b/src/input/cursor.c
+@@ -2,6 +2,7 @@
+ #define _POSIX_C_SOURCE 200809L
+ #include "input/cursor.h"
+ #include <assert.h>
++#include <math.h>
+ #include <time.h>
+ #include <wlr/backend/libinput.h>
+ #include <wlr/types/wlr_cursor.h>
+@@ -873,6 +874,55 @@
+ 			== seat->seat->pointer_state.focused_surface;
+ }
+ 
++/*
++ * Hold the pointer at the edge between two outputs until it has been pushed
++ * a further <resistance><pointerEdgeStrength> pixels against that edge. This
++ * lets the pointer rest hard against the edge of an output (a panel, a
++ * scrollbar, a window border there) without slipping onto the next one.
++ * Moving away from the edge, or along it, forgets the push so far. Not
++ * applied while a window is being moved or resized, which has its own
++ * resistance.
++ */
++static void
++resist_output_edge(struct seat *seat, double *dx, double *dy)
++{
++	static double pushed;
++
++	if (rc.pointer_edge_strength <= 0
++			|| seat->server->input_mode != LAB_INPUT_STATE_PASSTHROUGH) {
++		pushed = 0;
++		return;
++	}
++
++	struct wlr_output_layout *layout = seat->server->output_layout;
++	double x = seat->cursor->x;
++	double y = seat->cursor->y;
++	struct wlr_output *from = wlr_output_layout_output_at(layout, x, y);
++	struct wlr_output *to =
++		wlr_output_layout_output_at(layout, x + *dx, y + *dy);
++	if (!from || !to || from == to) {
++		pushed = 0;
++		return;
++	}
++
++	pushed += hypot(*dx, *dy);
++	if (pushed >= rc.pointer_edge_strength) {
++		pushed = 0;
++		return;
++	}
++
++	/* Stay on the output the pointer is on, as close to the edge as it goes */
++	struct wlr_box box;
++	wlr_output_layout_get_box(layout, from, &box);
++	if (wlr_box_empty(&box)) {
++		return;
++	}
++	double nx = fmax(box.x, fmin(x + *dx, box.x + box.width - 1));
++	double ny = fmax(box.y, fmin(y + *dy, box.y + box.height - 1));
++	*dx = nx - x;
++	*dy = ny - y;
++}
++
+ static void
+ preprocess_cursor_motion(struct seat *seat, struct wlr_pointer *pointer,
+ 		uint32_t time_msec, double dx, double dy)
+@@ -881,6 +931,7 @@
+ 		return;
+ 	}
+ 	apply_constraint(seat, pointer, &dx, &dy);
++	resist_output_edge(seat, &dx, &dy);
+ 
+ 	/*
+ 	 * The cursor doesn't move unless we tell it to. The cursor

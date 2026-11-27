@@ -19,6 +19,27 @@ only until the session ends. This helper fills both gaps:
 Saved layouts: ~/.config/mate-wayland-desktop/displays.json. Delete that
 file to return to the defaults.
 
+A laptop with its lid shut: nothing else in this session acts on the lid.
+logind only decides about suspending, and leaves a shut lid alone while an
+external screen is connected; MATE's own lid and display handling is for
+X11; labwc has no lid action. So this helper does it. While the lid is shut
+and an external screen is on, the laptop's own screen is switched off and
+counted as not connected, the way GNOME and KDE treat it:
+
+- the pointer and windows cannot go to a screen nobody can see;
+- the external screens have a layout of their own for "lid shut", saved and
+  applied like any other set of screens. The first time, screens on the far
+  side of the laptop's screen slide over to close the hole it leaves,
+  because the pointer cannot cross a hole;
+- shutting the lid locks the session; opening it applies the layout for all
+  the screens again.
+
+This is decided from the state, not only when the lid moves, so it also
+holds at login with the lid shut and when a screen is plugged in or pulled
+out. With no external screen on, the laptop's screen is left alone and
+logind suspends as usual. To keep the laptop's screen on with the lid shut,
+create the empty file ~/.config/mate-wayland-desktop/lid-screen-stays-on.
+
 Does nothing when the user has their own kanshi configuration
 (~/.config/kanshi/config), which the session then uses instead, and nothing
 in a virtual machine, where the size follows the VM window.
@@ -30,6 +51,10 @@ import sys
 
 CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 STORE = os.path.join(CONFIG, "mate-wayland-desktop", "displays.json")
+LID_OPT_OUT = os.path.join(CONFIG, "mate-wayland-desktop",
+                           "lid-screen-stays-on")
+LID_PROC = "/proc/acpi/button/lid"
+INTERNAL_PREFIXES = ("eDP", "LVDS", "DSI")
 SETTLE_SECONDS = 10
 
 
@@ -54,6 +79,108 @@ def outputs():
     except (OSError, subprocess.CalledProcessError, ValueError) as err:
         log("cannot read the screens:", err)
         return []
+
+
+def lid_closed():
+    """Is the laptop's lid shut? False on a machine without a lid."""
+    try:
+        for name in sorted(os.listdir(LID_PROC)):
+            with open(os.path.join(LID_PROC, name, "state")) as handle:
+                return "closed" in handle.read()
+    except OSError:
+        pass
+    try:
+        answer = subprocess.run(
+            ["busctl", "get-property", "org.freedesktop.login1",
+             "/org/freedesktop/login1", "org.freedesktop.login1.Manager",
+             "LidClosed"], capture_output=True, text=True).stdout
+        return answer.strip() == "b true"
+    except OSError:
+        return False
+
+
+def hidden_output(outs, closed=None):
+    """The laptop's own screen, when it is to be kept off and counted as
+    not connected: the lid is shut and an external screen is on."""
+    if os.path.exists(LID_OPT_OUT):
+        return None
+    internal = next((o["name"] for o in outs
+                     if o["name"].startswith(INTERNAL_PREFIXES)), None)
+    if not internal:
+        return None
+    if not any(o["name"] != internal and o.get("enabled") for o in outs):
+        return None
+    if closed is None:
+        closed = lid_closed()
+    return internal if closed else None
+
+
+def visible(outs, hidden):
+    return [o for o in outs if o["name"] != hidden]
+
+
+def logical_box(out):
+    """Place and size of a screen in the layout, or None when it is off."""
+    mode = next((m for m in out.get("modes", []) if m.get("current")), None)
+    position = out.get("position")
+    if not out.get("enabled") or not mode or not position:
+        return None
+    scale = out.get("scale") or 1.0
+    width, height = mode["width"] / scale, mode["height"] / scale
+    if "90" in str(out.get("transform")) or "270" in str(out.get("transform")):
+        width, height = height, width
+    return position["x"], position["y"], round(width), round(height)
+
+
+def close_gap(outs, hidden):
+    """First layout for "lid shut": where the other screens go so no hole
+    is left where the laptop's screen was. Screens to its right slide left
+    by its width, screens below it slide up by its height."""
+    box = next((logical_box(o) for o in outs if o["name"] == hidden), None)
+    if not box:
+        return []
+    left, top, width, height = box
+    args = []
+    for out in outs:
+        other = logical_box(out)
+        if out["name"] == hidden or not other:
+            continue
+        if other[0] >= left + width:
+            args += ["--output", out["name"],
+                     "--pos", "%d,%d" % (other[0] - width, other[1])]
+        elif other[1] >= top + height:
+            args += ["--output", out["name"],
+                     "--pos", "%d,%d" % (other[0], other[1] - height)]
+    return args
+
+
+def may_lock():
+    """The live session has no password to unlock with, and a session shown
+    in a window is not locked either (as for the idle lock)."""
+    if os.environ.get("MATE_WAYLAND_DESKTOP_NESTED"):
+        return False
+    try:
+        with open("/proc/cmdline") as handle:
+            return "boot=casper" not in handle.read()
+    except OSError:
+        return True
+
+
+lockers = []
+
+
+def lock():
+    for child in list(lockers):
+        if child.poll() is not None:
+            lockers.remove(child)
+    if lockers or not may_lock():
+        return
+    try:
+        # The helper does nothing when a lock is already up.
+        lockers.append(subprocess.Popen(["mate-wayland-desktop-lock"]))
+        log("lid shut: locked")
+    except OSError as err:
+        log("cannot lock:", err)
 
 
 def identities(outs):
@@ -132,11 +259,19 @@ def is_dense(out):
     return dpi >= 192 and mode["height"] >= 1200
 
 
-def apply(outs, wanted):
-    """Apply a saved layout, or the default when there is none."""
+def apply(outs, wanted, hidden=None):
+    """Apply a saved layout, or the default when there is none. `hidden` is
+    the laptop's own screen when it is to be off (see hidden_output); the
+    saved layout is then one for the other screens only."""
     args = []
-    names = identities(outs)
-    for out in outs:
+    shown = visible(outs, hidden)
+    names = identities(shown)
+    if hidden and any(o["name"] == hidden and o.get("enabled") for o in outs):
+        log("lid shut:", hidden, "off")
+        args += ["--output", hidden, "--off"]
+        if not wanted:
+            args += close_gap(outs, hidden)
+    for out in shown:
         have = settings(out)
         want = wanted.get(names[out["name"]]) if wanted else None
         if want is None:
@@ -164,32 +299,55 @@ def apply(outs, wanted):
 
 def apply_for_current_screens():
     outs = outputs()
+    hidden = hidden_output(outs)
+    key = layout_key(visible(outs, hidden))
     if outs:
-        apply(outs, load_store().get(layout_key(outs)))
-    return layout_key(outs)
+        apply(outs, load_store().get(key), hidden)
+    return key
 
 
 def watch():
     import gi
     gi.require_version("Gdk", "3.0")
     gi.require_version("Gtk", "3.0")
-    from gi.repository import Gdk, GLib, Gtk
+    from gi.repository import Gdk, Gio, GLib, Gtk
 
-    state = {"key": layout_key(outputs()), "candidate": None, "timer": 0}
+    first = outputs()
+    state = {"key": layout_key(visible(first, hidden_output(first))),
+             "candidate": None, "timer": 0, "lid": lid_closed(),
+             "before": None}
 
     def check():
+        if state["timer"]:
+            GLib.source_remove(state["timer"])
         state["timer"] = 0
         outs = outputs()
         if not outs:
             return False
-        key = layout_key(outs)
-        if key != state["key"]:
-            # Screens were added or removed.
+        closed = lid_closed()
+        newly_shut = closed and not state["lid"]
+        state["lid"] = closed
+        hidden = hidden_output(outs, closed)
+        to_hide = hidden and any(
+            o["name"] == hidden and o.get("enabled") for o in outs)
+        outs_shown = visible(outs, hidden)
+        key = layout_key(outs_shown)
+        if hidden and newly_shut:
+            lock()
+        if key != state["key"] or to_hide:
+            # Screens were added or removed, or the lid was moved.
+            if to_hide:
+                # Kept in case the lid opens before this layout was saved.
+                state["before"] = (layout_key(outs), current_layout(outs))
             state["key"] = key
             state["candidate"] = None
-            apply(outs, load_store().get(key))
+            wanted = load_store().get(key)
+            if wanted is None and state["before"] and state["before"][0] == key:
+                wanted = state["before"][1]
+            apply(outs, wanted, hidden)
             schedule(1)
             return False
+        outs = outs_shown
         layout = current_layout(outs)
         saved = load_store()
         if saved.get(key) == layout:
@@ -235,6 +393,28 @@ def watch():
         return True
 
     GLib.timeout_add_seconds(60, slow_look)
+
+    # The lid: logind says when it moves; the ACPI state is looked at as
+    # well, in case that message is missed.
+    def lid_moved(*_args):
+        GLib.timeout_add(300, check)
+
+    def lid_look():
+        if lid_closed() != state["lid"]:
+            check()
+        return True
+
+    if os.path.isdir(LID_PROC) and os.listdir(LID_PROC):
+        try:
+            bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            bus.signal_subscribe(
+                "org.freedesktop.login1", "org.freedesktop.DBus.Properties",
+                "PropertiesChanged", "/org/freedesktop/login1", None,
+                Gio.DBusSignalFlags.NONE, lid_moved)
+            state["bus"] = bus
+        except GLib.Error as err:
+            log("cannot follow logind:", err)
+        GLib.timeout_add_seconds(2, lid_look)
     schedule(1)
     Gtk.main()
 

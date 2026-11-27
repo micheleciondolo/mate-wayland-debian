@@ -2,6 +2,7 @@ packaging/build/
 tests/out/
 iso/work/
 iso/out/
+iso/out-test/
 __pycache__/
 iso/cache/
 iso/build.log

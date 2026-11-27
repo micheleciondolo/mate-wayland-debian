@@ -1,0 +1,187 @@
+#!/usr/bin/python3
+"""Power button, low battery and idle suspend for the session.
+
+On X11 these are mate-power-manager's work, which cannot run here. Under
+labwc nothing does them: logind switches the machine off the moment the
+power button is pressed, nobody says the battery is low, and an idle
+laptop on battery never sleeps.
+
+    mate-wayland-desktop-power               started with the session:
+                                             - keeps logind from acting on
+                                               the power button, so the key
+                                               reaches labwc, which runs
+                                               "button" below (rc.xml);
+                                             - shows a notification when the
+                                               battery is low and when it is
+                                               nearly empty.
+    mate-wayland-desktop-power button        ask: suspend, restart, shut
+                                             down, log out or cancel.
+    mate-wayland-desktop-power idle-suspend  suspend, but only on battery
+                                             (run by swayidle).
+
+What happens when the battery is all but empty is UPower's decision
+(CriticalPowerAction in /etc/UPower/UPower.conf, hybrid sleep by default);
+this helper only gives the warnings before that.
+"""
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gio, GLib, Gtk  # noqa: E402
+
+UPOWER = "org.freedesktop.UPower"
+DISPLAY_DEVICE = "/org/freedesktop/UPower/devices/DisplayDevice"
+DEVICE_IFACE = "org.freedesktop.UPower.Device"
+# UPower's warning levels.
+LOW, CRITICAL, ACTION = 3, 4, 5
+BATTERY = 2
+
+
+def log(*words):
+    print(*words, flush=True)
+
+
+def system_bus():
+    return Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+
+
+def get_property(bus, name, path, iface, prop):
+    try:
+        reply = bus.call_sync(
+            name, path, "org.freedesktop.DBus.Properties", "Get",
+            GLib.Variant("(ss)", (iface, prop)), None,
+            Gio.DBusCallFlags.NONE, 2000, None)
+        return reply.unpack()[0]
+    except GLib.Error:
+        return None
+
+
+def on_battery(bus):
+    return bool(get_property(bus, UPOWER, "/org/freedesktop/UPower",
+                             UPOWER, "OnBattery"))
+
+
+def notify(title, text, icon, urgent):
+    try:
+        subprocess.call([
+            "notify-send", "-a", "Power", "-i", icon,
+            "-u", "critical" if urgent else "normal",
+            "-h", "string:x-canonical-private-synchronous:"
+                  "mate-wayland-desktop-power",
+            title, text])
+    except OSError as err:
+        log("cannot notify:", err)
+
+
+def idle_suspend():
+    if on_battery(system_bus()):
+        log("idle on battery: suspending")
+        subprocess.call(["systemctl", "suspend"])
+    return 0
+
+
+def button():
+    """The power button was pressed: ask what to do."""
+    choices = [
+        ("_Cancel", None),
+        ("_Log Out", ["labwc", "--exit"]),
+        ("S_uspend", ["systemctl", "suspend"]),
+        ("_Restart", ["systemctl", "reboot"]),
+        ("_Shut Down", ["systemctl", "poweroff"]),
+    ]
+    dialog = Gtk.MessageDialog(
+        message_type=Gtk.MessageType.QUESTION,
+        text="What would you like to do?")
+    dialog.format_secondary_text(
+        "Unsaved work in open applications will be lost when you log out, "
+        "restart or shut down.")
+    for number, (label, _command) in enumerate(choices):
+        dialog.add_button(label, number)
+    dialog.set_default_response(0)
+    dialog.set_title("Power")
+    dialog.set_icon_name("system-shutdown")
+    dialog.set_keep_above(True)
+    dialog.connect("map-event", lambda *_: log("button: dialog shown"))
+    log("button: asking")
+    answer = dialog.run()
+    log("button: answer", answer)
+    dialog.destroy()
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+    if 0 < answer < len(choices):
+        subprocess.call(choices[answer][1])
+    return 0
+
+
+def take_power_button(bus):
+    """Ask logind to leave the power button to the session. The request
+    lasts as long as the returned file descriptor is open."""
+    try:
+        reply, fds = bus.call_with_unix_fd_list_sync(
+            "org.freedesktop.login1", "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager", "Inhibit",
+            GLib.Variant("(ssss)", (
+                "handle-power-key", "MATE Wayland Desktop",
+                "The session asks what to do", "block")),
+            None, Gio.DBusCallFlags.NONE, 5000, None, None)
+        return fds.get(reply.unpack()[0])
+    except GLib.Error as err:
+        log("logind keeps the power button:", err.message)
+        return None
+
+
+def watch():
+    bus = system_bus()
+    kept = {"fd": take_power_button(bus), "level": None}
+    if kept["fd"] is not None:
+        log("the power button is the session's")
+
+    def battery_level():
+        if get_property(bus, UPOWER, DISPLAY_DEVICE, DEVICE_IFACE,
+                        "Type") != BATTERY:
+            return
+        level = get_property(bus, UPOWER, DISPLAY_DEVICE, DEVICE_IFACE,
+                             "WarningLevel")
+        if not on_battery(bus):
+            level = None
+        if level == kept["level"]:
+            return
+        kept["level"] = level
+        percent = get_property(bus, UPOWER, DISPLAY_DEVICE, DEVICE_IFACE,
+                               "Percentage")
+        left = "%d%% left." % round(percent) if percent is not None else ""
+        if level == LOW:
+            log("battery low", left)
+            notify("Battery low", left + " Connect the charger soon.",
+                   "battery-low", False)
+        elif level in (CRITICAL, ACTION):
+            log("battery nearly empty", left)
+            notify("Battery nearly empty",
+                   left + " Connect the charger now, or save your work: "
+                   "the computer will soon go to sleep by itself.",
+                   "battery-caution", True)
+
+    def on_change(*_args):
+        battery_level()
+
+    bus.signal_subscribe(
+        UPOWER, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+        None, None, Gio.DBusSignalFlags.NONE, on_change)
+    kept["bus"] = bus
+    battery_level()
+    GLib.MainLoop().run()
+    return 0
+
+
+def main():
+    if "button" in sys.argv[1:]:
+        return button()
+    if "idle-suspend" in sys.argv[1:]:
+        return idle_suspend()
+    return watch()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

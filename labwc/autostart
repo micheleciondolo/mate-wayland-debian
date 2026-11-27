@@ -117,7 +117,32 @@ fi
 # in the live session (booted from the ISO), where there is no password to
 # unlock with.
 if [ -z "${MATE_WAYLAND_DESKTOP_NESTED:-}" ] && ! grep -q 'boot=casper' /proc/cmdline; then
-    start swayidle swayidle -w \
-        timeout 600 'gtklock -d' \
-        before-sleep 'gtklock -d'
+    # Five minutes after the lock the screens are switched off (any key or
+    # pointer movement switches them on again). The machine is never put to
+    # sleep for being idle: a laptop with its lid shut on external screens is
+    # a desktop computer, and must still be running when its user comes back.
+    # (The command for it is still there: with
+    #  timeout 1800 'mate-wayland-desktop-power idle-suspend'
+    # a laptop on battery sleeps after half an hour.)
+    if command -v wlopm >/dev/null; then
+        start swayidle swayidle -w \
+            timeout 600 'mate-wayland-desktop-lock' \
+            timeout 900 "wlopm --off '*'" resume "wlopm --on '*'" \
+            before-sleep 'mate-wayland-desktop-lock'
+    else
+        start swayidle swayidle -w \
+            timeout 600 'mate-wayland-desktop-lock' \
+            before-sleep 'mate-wayland-desktop-lock'
+    fi
+fi
+
+# Power button, low battery warnings (see the helper).
+if [ -z "${MATE_WAYLAND_DESKTOP_NESTED:-}" ] && command -v mate-wayland-desktop-power >/dev/null; then
+    start power mate-wayland-desktop-power
+fi
+
+# The user's and the system's "Startup Applications" (see the helper). Last,
+# so the panel and its notification area are there for programs with an icon.
+if command -v mate-wayland-desktop-autostart >/dev/null; then
+    (sleep 3; mate-wayland-desktop-autostart >"$log/xdg-autostart.log" 2>&1) &
 fi

@@ -1,12 +1,19 @@
 #!/usr/bin/python3
-"""Draws the MATE desktop background on every monitor Caja does not cover.
+"""Draws the MATE desktop background on every monitor.
 
 On X11, MATE's wallpaper spans all monitors. On Wayland, Caja's desktop
-(wallpaper and icons) is tied to one monitor, and any other monitor shows
-the bare compositor: black, with labwc's own menu. This draws the same
-background there, using MATE's own renderer (MateBG), so the picture, its
-placement mode and the colour gradient match, and it follows changes made
-in the Appearance settings.
+(wallpaper and icons) is on one monitor, and any other monitor shows the
+bare compositor: black, with labwc's own menu. This draws the same
+background on every monitor, using MATE's own renderer (MateBG), so the
+picture, its placement mode and the colour gradient match, and it follows
+changes made in the Appearance settings.
+
+Which monitor Caja's desktop is on is the compositor's choice, and Caja
+does not open it again when that monitor is switched off (a laptop's own
+screen while the lid is shut). So no monitor is left out here, and after
+the set of monitors changes Caja is asked to open its desktop again, which
+also puts it above the background drawn here: both are on the background
+layer, where the newer surface is on top.
 """
 import gi
 
@@ -68,14 +75,47 @@ def add_window(monitor):
 def sync_monitors(*_args):
     display = Gdk.Display.get_default()
     wanted = [display.get_monitor(i) for i in range(display.get_n_monitors())]
-    # Caja draws the desktop on the first monitor.
-    wanted = wanted[1:]
+    changed = False
     for monitor in list(windows):
         if monitor not in wanted:
             windows.pop(monitor).destroy()
+            changed = True
     for monitor in wanted:
         if monitor not in windows:
             add_window(monitor)
+            changed = True
+    if changed:
+        raise_caja_desktop()
+
+
+caja_timer = 0
+
+
+def raise_caja_desktop():
+    """Have Caja open its desktop again, a moment after the monitors settle.
+
+    Switching "show desktop icons" off and on is Caja's own way to close and
+    open the desktop; file manager windows are not touched. Left alone when
+    the user has the icons switched off.
+    """
+    global caja_timer
+
+    def off():
+        global caja_timer
+        caja_timer = 0
+        if not desktop_settings.get_boolean("show-desktop-icons"):
+            return False
+        desktop_settings.set_boolean("show-desktop-icons", False)
+        GLib.timeout_add(700, on)
+        return False
+
+    def on():
+        desktop_settings.set_boolean("show-desktop-icons", True)
+        return False
+
+    if caja_timer:
+        GLib.source_remove(caja_timer)
+    caja_timer = GLib.timeout_add(1500, off)
 
 
 def redraw(*_args):
@@ -93,7 +133,12 @@ display = Gdk.Display.get_default()
 display.connect("monitor-added", sync_monitors)
 display.connect("monitor-removed", sync_monitors)
 settings = Gio.Settings.new("org.mate.background")
-settings.connect("changed", reload)
+desktop_settings = settings
+settings.connect("changed::picture-filename", reload)
+settings.connect("changed::picture-options", reload)
+settings.connect("changed::primary-color", reload)
+settings.connect("changed::secondary-color", reload)
+settings.connect("changed::color-shading-type", reload)
 background.connect("changed", redraw)
 background.connect("transitioned", redraw)
 sync_monitors()

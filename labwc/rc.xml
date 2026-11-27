@@ -26,6 +26,15 @@
     <raiseOnFocus>yes</raiseOnFocus>
   </focus>
 
+  <!-- The pointer holds at the edge between two screens until it is pushed
+       this many pixels further, so it can rest against a screen's edge
+       without slipping onto the next screen. A quick movement goes straight
+       across. 0 switches it off. (Our patch to labwc, see
+       packaging/labwc/patches; plain labwc ignores the setting.) -->
+  <resistance>
+    <pointerEdgeStrength>120</pointerEdgeStrength>
+  </resistance>
+
   <keyboard>
     <!-- labwc defaults: Alt-Tab, Alt-F4, etc. -->
     <default/>
@@ -41,7 +50,7 @@
       <action name="Execute" command="mate-terminal"/>
     </keybind>
     <keybind key="C-A-l">
-      <action name="Execute" command="gtklock"/>
+      <action name="Execute" command="mate-wayland-desktop-lock"/>
     </keybind>
 
     <!-- Workspaces -->
@@ -68,6 +77,25 @@
     </keybind>
     <keybind key="C-Print">
       <action name="Execute" command="mate-wayland-desktop-screenshot save"/>
+    </keybind>
+
+    <!-- The same for keyboards without a Print key (compact and Apple
+         keyboards): Super+Shift+S, with Alt added for the whole desktop,
+         annotated, and Ctrl added for the whole desktop saved at once. -->
+    <keybind key="W-S-s">
+      <action name="Execute" command="mate-wayland-desktop-screenshot area"/>
+    </keybind>
+    <keybind key="W-S-A-s">
+      <action name="Execute" command="mate-wayland-desktop-screenshot screen"/>
+    </keybind>
+    <keybind key="W-S-C-s">
+      <action name="Execute" command="mate-wayland-desktop-screenshot save"/>
+    </keybind>
+
+    <!-- The power button: ask what to do. mate-wayland-desktop-power, started
+         with the session, keeps logind from switching off at once. -->
+    <keybind key="XF86PowerOff">
+      <action name="Execute" command="mate-wayland-desktop-power button"/>
     </keybind>
 
     <!-- Volume, microphone, brightness and media keys. On Wayland only the
@@ -123,7 +151,7 @@
       <action name="Execute" command="mate-panel --run-dialog"/>
     </keybind>
     <keybind key="XF86ScreenSaver">
-      <action name="Execute" command="gtklock"/>
+      <action name="Execute" command="mate-wayland-desktop-lock"/>
     </keybind>
   </keyboard>
 

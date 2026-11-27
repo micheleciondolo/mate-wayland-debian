@@ -1,0 +1,3 @@
+Built from Ubuntu's own source package of the version in packages.conf,
+with our patches on top. build-package.sh does not fetch a newer upstream
+release when this file exists.

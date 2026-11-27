@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Night Light
+Comment=Switch warmer screen colours on or off
+Exec=mate-wayland-desktop-night-light
+Icon=gammastep
+Categories=Utility;
+Keywords=night;light;redshift;blue;colour;color;temperature;

@@ -1,0 +1,32 @@
+#!/bin/sh
+# Root half of mate-wayland-desktop-firewall: run gufw on the Wayland
+# display of the user who asked. Started by pkexec, which sets PKEXEC_UID.
+#
+#   $1  name of the user's Wayland display, as in WAYLAND_DISPLAY
+set -eu
+
+uid=${PKEXEC_UID:?must be started by pkexec}
+name=${1:-wayland-0}
+# Only a display name, never a path: it is joined to the user's own
+# runtime directory below.
+case "$name" in
+    wayland-*[!0-9A-Za-z._-]*|*/*) echo "not a display name: $name" >&2; exit 1 ;;
+    wayland-*) ;;
+    *) echo "not a display name: $name" >&2; exit 1 ;;
+esac
+socket="/run/user/$uid/$name"
+if [ ! -S "$socket" ]; then
+    echo "no Wayland display at $socket" >&2
+    exit 1
+fi
+
+# GTK wants a runtime directory of root's own.
+runtime=/run/user/0
+if [ ! -d "$runtime" ]; then
+    runtime=$(mktemp -d /run/mate-wayland-desktop-firewall.XXXXXX)
+    trap 'rm -rf "$runtime"' EXIT
+fi
+
+user=$(id -un "$uid")
+XDG_RUNTIME_DIR=$runtime WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland \
+    python3 /usr/share/gufw/gufw/gufw.py "$user"

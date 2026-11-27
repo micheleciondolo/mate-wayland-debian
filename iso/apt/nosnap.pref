@@ -1,0 +1,11 @@
+# To prevent repository packages from triggering the installation of Snap,
+# this file forbids snapd from being installed by APT, as Linux Mint does.
+#
+# To use Snap, remove this file and install it:
+#   sudo rm /etc/apt/preferences.d/nosnap.pref
+#   sudo apt update
+#   sudo apt install snapd
+
+Package: snapd
+Pin: release a=*
+Pin-Priority: -10

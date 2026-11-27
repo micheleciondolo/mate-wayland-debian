@@ -17,7 +17,7 @@
     </item>
     <separator/>
     <item label="Lock Screen">
-      <action name="Execute" command="gtklock"/>
+      <action name="Execute" command="mate-wayland-desktop-lock"/>
     </item>
     <item label="Log Out">
       <action name="Exit"/>
