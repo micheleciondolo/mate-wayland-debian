@@ -29,6 +29,10 @@ for icon in "$here"/icons/status/*.svg; do
 done
 install -Dm755 "$here/session/mate-wayland-desktop-panel-refresh" "$root/usr/bin/mate-wayland-desktop-panel-refresh"
 install -Dm644 "$here/session/mate-wayland-desktop-primary-screen.desktop" "$root/usr/share/applications/mate-wayland-desktop-primary-screen.desktop"
+install -Dm755 "$here/session/mate-wayland-desktop-switch" "$root/usr/bin/mate-wayland-desktop-switch"
+install -Dm755 "$here/session/mate-wayland-desktop-brightness" "$root/usr/bin/mate-wayland-desktop-brightness"
+install -Dm644 "$here/session/mate-wayland-desktop-keep-awake.desktop" "$root/usr/share/applications/mate-wayland-desktop-keep-awake.desktop"
+install -Dm644 "$here/session/mate-wayland-desktop-do-not-disturb.desktop" "$root/usr/share/applications/mate-wayland-desktop-do-not-disturb.desktop"
 install -Dm644 "$here/session/gtklock/config.ini" "$root/etc/xdg/gtklock/config.ini"
 install -Dm644 "$here/session/gtklock/style.css" "$root/etc/xdg/gtklock/style.css"
 install -Dm755 "$here/session/mate-wayland-desktop-wallpaper" "$root/usr/bin/mate-wayland-desktop-wallpaper"

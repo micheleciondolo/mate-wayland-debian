@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-"""Power button, low battery and idle suspend for the session.
+"""Power button, low battery (the computer's and wireless accessories') and
+idle suspend for the session.
 
 On X11 these are mate-power-manager's work, which cannot run here. Under
 labwc nothing does them: logind switches the machine off the moment the
@@ -37,6 +38,16 @@ DEVICE_IFACE = "org.freedesktop.UPower.Device"
 # UPower's warning levels.
 LOW, CRITICAL, ACTION = 3, 4, 5
 BATTERY = 2
+# UPower device types that are not a wireless accessory: unknown, mains,
+# the computer's own battery, UPS, monitor, PDA, phone, media player,
+# tablet, computer.
+NOT_ACCESSORY = (0, 1, 2, 3, 4, 7, 8, 9, 10, 11)
+CHARGING, FULL = 1, 4
+# UPower's BatteryLevel when a device reports steps: low, critical, normal,
+# high, full (the same numbers as the warning levels for low and critical).
+LEVEL_STEPS = (3, 4, 6, 7, 8)
+ACCESSORY_LOW = 10      # per cent: warn at or below this
+ACCESSORY_AGAIN = 20    # warn again only after it has been above this
 
 
 def log(*words):
@@ -163,14 +174,71 @@ def watch():
                    "the computer will soon go to sleep by itself.",
                    "battery-caution", True)
 
+    warned = set()
+
+    def accessories():
+        """One notification when a wireless mouse, keyboard, headset or the
+        like is nearly flat. A flat keyboard otherwise just stops, which
+        looks like a fault in Bluetooth."""
+        try:
+            paths = bus.call_sync(
+                UPOWER, "/org/freedesktop/UPower", UPOWER,
+                "EnumerateDevices", None, None,
+                Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+        except GLib.Error:
+            return
+        for path in paths:
+            def prop(name):
+                return get_property(bus, UPOWER, path, DEVICE_IFACE, name)
+            kind = prop("Type")
+            if kind is None or kind in NOT_ACCESSORY:
+                continue
+            percent = prop("Percentage")
+            level = prop("BatteryLevel")
+            if level in LEVEL_STEPS:
+                # The device reports steps (full, normal, low...), not a
+                # percentage; UPower's percentage is then a made-up figure.
+                low = level in (LOW, CRITICAL)
+                fine = not low
+                left = ""
+            else:
+                low = bool(percent) and percent <= ACCESSORY_LOW
+                fine = not percent or percent > ACCESSORY_AGAIN
+                left = "%d%% left. " % round(percent or 0)
+            if (not prop("IsPresent") or fine
+                    or prop("State") in (CHARGING, FULL)):
+                warned.discard(path)
+                continue
+            if not low or path in warned:
+                continue
+            warned.add(path)
+            name = prop("Model") or "A wireless device"
+            log("accessory battery low:", name, left)
+            try:
+                subprocess.call([
+                    "notify-send", "-a", "Power", "-i", "battery-low",
+                    "%s: battery low" % name,
+                    left + "Charge it or change its batteries soon."])
+            except OSError as err:
+                log("cannot notify:", err)
+
     def on_change(*_args):
         battery_level()
+        accessories()
+
+    def on_device_list(*_args):
+        accessories()
 
     bus.signal_subscribe(
         UPOWER, "org.freedesktop.DBus.Properties", "PropertiesChanged",
         None, None, Gio.DBusSignalFlags.NONE, on_change)
+    for signal in ("DeviceAdded", "DeviceRemoved"):
+        bus.signal_subscribe(
+            UPOWER, UPOWER, signal, None, None,
+            Gio.DBusSignalFlags.NONE, on_device_list)
     kept["bus"] = bus
     battery_level()
+    accessories()
     GLib.MainLoop().run()
     return 0
 

@@ -1,0 +1,112 @@
+--- a/applets/wncklet/wayland-workspace.c
++++ b/applets/wncklet/wayland-workspace.c
+@@ -188,6 +188,10 @@
+ 		g_free (free_name);
+ 
+ 		gtk_widget_set_name (button, "wnck-pager-button");
++		/* The wheel over the switcher changes workspace. The handler is
++		 * on the switcher itself; a button passes a scroll event up to
++		 * it only if it asks to be sent such events at all. */
++		gtk_widget_add_events (button, GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK);
+ 		g_object_set_data (G_OBJECT (button), "ws-index", GINT_TO_POINTER (i));
+ 
+ 		/* Set active state */
+--- a/applets/wncklet/workspace-switcher.c
++++ b/applets/wncklet/workspace-switcher.c
+@@ -507,6 +507,49 @@
+ 	g_object_unref (provider);
+ }
+ 
++#ifdef HAVE_WAYLAND
++/* On Wayland a scroll can arrive as a smooth event only: a touchpad sends a
++ * stream of small distances and no wheel clicks. Add them up and give one
++ * step for each whole unit travelled; a mouse wheel that sends a smooth
++ * event is one step a notch.
++ */
++static gboolean smooth_scroll_direction(GdkEventScroll* event, GdkScrollDirection* direction)
++{
++	static gdouble travelled = 0.0;
++	GdkDevice* device;
++	gdouble dx = 0.0;
++	gdouble dy = 0.0;
++
++	if (gdk_event_is_scroll_stop_event((GdkEvent*) event))
++	{
++		travelled = 0.0;
++		return FALSE;
++	}
++
++	if (!gdk_event_get_scroll_deltas((GdkEvent*) event, &dx, &dy) || dy == 0.0)
++		return FALSE;
++
++	device = gdk_event_get_source_device((GdkEvent*) event);
++
++	if (device == NULL || gdk_device_get_source(device) != GDK_SOURCE_MOUSE)
++	{
++		if ((dy < 0.0) != (travelled < 0.0))
++			travelled = 0.0;
++
++		travelled += dy;
++
++		if (travelled > -1.0 && travelled < 1.0)
++			return FALSE;
++
++		dy = travelled;
++		travelled = 0.0;
++	}
++
++	*direction = dy < 0.0 ? GDK_SCROLL_UP : GDK_SCROLL_DOWN;
++	return TRUE;
++}
++#endif /* HAVE_WAYLAND */
++
+ /* Replacement for the default scroll handler that also cares about the wrapping property.
+  * Alternative: Add behaviour to libwnck (to the WnckPager widget).
+  */
+@@ -523,18 +566,19 @@
+ 	if (event->type != GDK_SCROLL)
+ 		return FALSE;
+ 
+-	if (event->direction == GDK_SCROLL_SMOOTH)
+-		return FALSE;
+-
+ #ifdef HAVE_WAYLAND
+ 	if (pager->is_wayland)
+ 	{
++		GdkScrollDirection direction = event->direction;
+ 		GdkScrollDirection absolute_direction;
+ 		int index;
+ 		int n_workspaces;
+ 		int n_columns;
+ 		int in_last_row;
+ 
++		if (direction == GDK_SCROLL_SMOOTH && !smooth_scroll_direction (event, &direction))
++			return TRUE;
++
+ 		index = wayland_workspace_get_active_index (pager->pager);
+ 		n_workspaces = wayland_workspace_get_count (pager->pager);
+ 
+@@ -547,11 +591,11 @@
+ 
+ 		in_last_row = n_workspaces % n_columns;
+ 
+-		absolute_direction = event->direction;
++		absolute_direction = direction;
+ 
+ 		if (gtk_widget_get_direction (GTK_WIDGET (applet)) == GTK_TEXT_DIR_RTL)
+ 		{
+-			switch (event->direction)
++			switch (direction)
+ 			{
+ 				case GDK_SCROLL_RIGHT:
+ 					absolute_direction = GDK_SCROLL_LEFT;
+@@ -611,6 +655,9 @@
+ 	}
+ #endif /* HAVE_WAYLAND */
+ 
++	if (event->direction == GDK_SCROLL_SMOOTH)
++		return FALSE;
++
+ #ifdef HAVE_X11
+ 	if (pager->screen)
+ 	{

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Do Not Disturb
+Comment=Keep notifications from popping up; start again to switch off
+Exec=mate-wayland-desktop-switch do-not-disturb
+Icon=notifications-disabled-symbolic
+Terminal=false
+Categories=GTK;Utility;

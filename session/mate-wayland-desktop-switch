@@ -1,0 +1,223 @@
+#!/usr/bin/python3
+"""Two switches for the session: Keep Awake and Do Not Disturb.
+
+    mate-wayland-desktop-switch keep-awake
+    mate-wayland-desktop-switch do-not-disturb
+
+Running the command switches the thing on, running it again switches it off.
+While a switch is on it has an icon in the notification area, whose menu
+switches it off; with nothing on there is no icon and no program running.
+
+Keep Awake: the screen is not locked and not switched off for being idle.
+The idle timers are swayidle's, and the compositor stops them for as long as
+any program holds an "idle inhibitor"; a video player in full screen does
+the same. Locking by hand, and the lock when a lid is shut or the computer
+goes to sleep, are not affected.
+
+Do Not Disturb: notifications are collected without popping up. It is the
+notification program's own setting (swaync), switched with swaync-client.
+
+Both end with the session: after logging in again everything is as usual.
+"""
+import os
+import socket
+import struct
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("AyatanaAppIndicator3", "0.1")
+from gi.repository import AyatanaAppIndicator3, Gio, GLib, Gtk  # noqa: E402
+
+SWITCHES = {
+    "keep-awake": {
+        "id": "org.mate_wayland_desktop.KeepAwake",
+        "name": "Keep Awake",
+        "icon": "caffeine-infinite-timer-symbolic",
+        "on": "The screen will not lock or switch off by itself.",
+        "off": "The screen locks and switches off when idle, as usual.",
+    },
+    "do-not-disturb": {
+        "id": "org.mate_wayland_desktop.DoNotDisturb",
+        "name": "Do Not Disturb",
+        "icon": "notifications-disabled-symbolic",
+        "on": "Notifications are kept without popping up.",
+        "off": "Notifications pop up again.",
+    },
+}
+
+
+def notify(title, text, icon):
+    try:
+        subprocess.call(["notify-send", "-a", title, "-i", icon, "-t", "4000",
+                         title, text])
+    except OSError:
+        pass
+
+
+class IdleInhibitor:
+    """Holds an idle inhibitor for as long as the connection is open.
+
+    GTK has no call for this, so the few messages needed are written to the
+    compositor's socket directly: find the compositor and the idle-inhibit
+    manager, make a surface (never shown) and an inhibitor for it.
+    """
+
+    def __init__(self):
+        runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+        name = os.environ.get("WAYLAND_DISPLAY", "wayland-0")
+        path = name if name.startswith("/") else os.path.join(runtime, name)
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.connect(path)
+        self.buffer = b""
+        registry, callback = 2, 3
+        self.send(1, 1, struct.pack("<I", registry))     # get_registry
+        self.send(1, 0, struct.pack("<I", callback))     # sync
+        found = {}
+        done = False
+        while not done:
+            for obj, opcode, body in self.read():
+                if obj == registry and opcode == 0:      # global
+                    number, length = struct.unpack_from("<II", body)
+                    interface = body[8:8 + length - 1].decode()
+                    found[interface] = number
+                elif obj == callback:
+                    done = True
+                elif obj == 1 and opcode == 0:           # error
+                    raise OSError("the compositor refused the connection")
+        for needed in ("wl_compositor", "zwp_idle_inhibit_manager_v1"):
+            if needed not in found:
+                raise OSError("the compositor has no " + needed)
+        compositor, manager, surface, inhibitor = 4, 5, 6, 7
+        self.bind(registry, found["wl_compositor"], "wl_compositor", compositor)
+        self.bind(registry, found["zwp_idle_inhibit_manager_v1"],
+                  "zwp_idle_inhibit_manager_v1", manager)
+        self.send(compositor, 0, struct.pack("<I", surface))   # create_surface
+        self.send(manager, 1, struct.pack("<II", inhibitor, surface))
+        # One more round trip, so that a refusal shows up now.
+        self.send(1, 0, struct.pack("<I", 8))
+        done = False
+        while not done:
+            for obj, opcode, body in self.read():
+                if obj == 8:
+                    done = True
+                elif obj == 1 and opcode == 0:
+                    raise OSError("the compositor refused the idle inhibitor")
+
+    def send(self, obj, opcode, body):
+        size = 8 + len(body)
+        self.sock.sendall(struct.pack("<II", obj, (size << 16) | opcode) + body)
+
+    def bind(self, registry, number, interface, new_id):
+        text = interface.encode() + b"\0"
+        text += b"\0" * (-len(text) % 4)
+        body = struct.pack("<II", number, len(interface) + 1) + text
+        body += struct.pack("<II", 1, new_id)            # version 1
+        self.send(registry, 0, body)
+
+    def read(self):
+        """Read what has arrived and return the complete messages."""
+        data = self.sock.recv(65536)
+        if not data:
+            raise OSError("the compositor closed the connection")
+        self.buffer += data
+        messages = []
+        while len(self.buffer) >= 8:
+            obj, word = struct.unpack_from("<II", self.buffer)
+            size = word >> 16
+            if size < 8 or len(self.buffer) < size:
+                break
+            messages.append((obj, word & 0xffff, self.buffer[8:size]))
+            self.buffer = self.buffer[size:]
+        return messages
+
+    def watch(self, lost):
+        """Keep reading (new screens are announced on this connection too),
+        and call lost() if the compositor goes away."""
+        def ready(_fd, condition):
+            try:
+                if condition & (GLib.IO_HUP | GLib.IO_ERR):
+                    raise OSError("hung up")
+                self.read()
+            except OSError:
+                lost()
+                return False
+            return True
+        GLib.io_add_watch(self.sock.fileno(),
+                          GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, ready)
+
+
+def dnd(state):
+    try:
+        subprocess.call(["swaync-client", "--dnd-on" if state else "--dnd-off"],
+                        stdout=subprocess.DEVNULL)
+        return True
+    except OSError:
+        return False
+
+
+class Switch(Gtk.Application):
+    def __init__(self, kind):
+        self.kind = kind
+        self.about = SWITCHES[kind]
+        self.started = False
+        self.held = None
+        super().__init__(application_id=self.about["id"],
+                         flags=Gio.ApplicationFlags.FLAGS_NONE)
+
+    def do_activate(self):
+        # The first run starts the switch. A later run finds this one, and
+        # its "activate" arrives here: that is the request to switch off.
+        if self.started:
+            self.switch_off()
+            return
+        self.started = True
+        about = self.about
+        try:
+            if self.kind == "keep-awake":
+                self.held = IdleInhibitor()
+                self.held.watch(self.quit)
+            elif not dnd(True):
+                raise OSError("swaync-client is not installed")
+        except OSError as err:
+            notify(about["name"], "Could not be switched on: %s." % err,
+                   "dialog-warning")
+            return
+        self.indicator = AyatanaAppIndicator3.Indicator.new(
+            "mate-wayland-desktop-" + self.kind, about["icon"],
+            AyatanaAppIndicator3.IndicatorCategory.SYSTEM_SERVICES)
+        self.indicator.set_title(about["name"])
+        menu = Gtk.Menu()
+        title = Gtk.MenuItem.new_with_label(about["name"] + " is on")
+        title.set_sensitive(False)
+        menu.append(title)
+        item = Gtk.MenuItem.new_with_label("Switch Off")
+        item.connect("activate", lambda *_: self.switch_off())
+        menu.append(item)
+        menu.show_all()
+        self.indicator.set_menu(menu)
+        self.indicator.set_secondary_activate_target(item)
+        self.indicator.set_status(AyatanaAppIndicator3.IndicatorStatus.ACTIVE)
+        self.hold()
+        notify(about["name"] + " is on", about["on"], about["icon"])
+
+    def switch_off(self):
+        if self.kind == "do-not-disturb":
+            dnd(False)
+        notify(self.about["name"] + " is off", self.about["off"],
+               self.about["icon"])
+        self.quit()
+
+
+def main():
+    kind = sys.argv[1] if len(sys.argv) > 1 else ""
+    if kind not in SWITCHES:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return Switch(kind).run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

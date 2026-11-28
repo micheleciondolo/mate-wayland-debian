@@ -1,0 +1,148 @@
+--- a/battstat/battstat_applet.c
++++ b/battstat/battstat_applet.c
+@@ -1053,6 +1053,128 @@
+     check_for_updates (battstat);
+ }
+ 
++/* One step of screen brightness, by the session's own command: the one its
++ * brightness keys run, which also shows the level. Nothing happens where
++ * that command is not installed.
++ */
++static void
++brightness_step (gboolean up)
++{
++    g_spawn_command_line_async (up ? "mate-wayland-desktop-keys brightness-up"
++                                   : "mate-wayland-desktop-keys brightness-down",
++                                NULL);
++}
++
++/* The wheel over the battery icon changes the screen brightness, as it
++ * changes the volume over the volume icon. A touchpad sends no wheel clicks,
++ * only smooth scroll events: a stream of small distances. They are added up
++ * and each whole unit travelled is one step. A mouse wheel may send a smooth
++ * event as well as its click; the click is the one that counts.
++ */
++static gboolean
++scroll_brightness (GtkWidget      *widget,
++                   GdkEventScroll *event,
++                   gpointer        data)
++{
++    static gdouble  travelled = 0.0;
++    static guint32  wheel_time = 0;
++    GdkDevice      *device;
++    gdouble         dx = 0.0;
++    gdouble         dy = 0.0;
++
++    switch (event->direction) {
++    case GDK_SCROLL_UP:
++    case GDK_SCROLL_DOWN:
++        wheel_time = event->time;
++        brightness_step (event->direction == GDK_SCROLL_UP);
++        return TRUE;
++    case GDK_SCROLL_SMOOTH:
++        break;
++    default:
++        return FALSE;
++    }
++
++    if (gdk_event_is_scroll_stop_event ((GdkEvent *) event)) {
++        travelled = 0.0;
++        return TRUE;
++    }
++    if (event->time == wheel_time)
++        return TRUE;
++    if (!gdk_event_get_scroll_deltas ((GdkEvent *) event, &dx, &dy) || dy == 0.0)
++        return FALSE;
++
++    device = gdk_event_get_source_device ((GdkEvent *) event);
++    if (device != NULL && gdk_device_get_source (device) == GDK_SOURCE_MOUSE) {
++        /* A wheel whose click was not delivered: one step a notch. */
++        brightness_step (dy < 0.0);
++        return TRUE;
++    }
++
++    if ((dy < 0.0) != (travelled < 0.0))
++        travelled = 0.0;
++    travelled += dy;
++    while (travelled <= -1.0) {
++        brightness_step (TRUE);
++        travelled += 1.0;
++    }
++    while (travelled >= 1.0) {
++        brightness_step (FALSE);
++        travelled -= 1.0;
++    }
++    return TRUE;
++}
++
++/* A click on the battery icon opens the session's brightness slider under
++ * it (above it, or beside it, for a panel on another edge). The slider is a
++ * program of its own; it is told which edge of the screen the panel is on
++ * and how far along that edge the icon is. Nothing happens where it is not
++ * installed.
++ */
++static gboolean
++click_brightness (GtkWidget      *widget,
++                  GdkEventButton *event,
++                  ProgressData   *battstat)
++{
++    GtkWidget     *toplevel;
++    GtkAllocation  allocation;
++    const char    *edge;
++    gboolean       along_x;
++    int            x = 0;
++    int            y = 0;
++    char          *command;
++
++    if (event->type != GDK_BUTTON_PRESS || event->button != 1)
++        return FALSE;
++
++    switch (mate_panel_applet_get_orient (MATE_PANEL_APPLET (battstat->applet))) {
++    case MATE_PANEL_APPLET_ORIENT_UP:
++        edge = "bottom"; along_x = TRUE;
++        break;
++    case MATE_PANEL_APPLET_ORIENT_RIGHT:
++        edge = "left"; along_x = FALSE;
++        break;
++    case MATE_PANEL_APPLET_ORIENT_LEFT:
++        edge = "right"; along_x = FALSE;
++        break;
++    case MATE_PANEL_APPLET_ORIENT_DOWN:
++    default:
++        edge = "top"; along_x = TRUE;
++        break;
++    }
++
++    gtk_widget_get_allocation (widget, &allocation);
++    toplevel = gtk_widget_get_toplevel (widget);
++    gtk_widget_translate_coordinates (widget, toplevel,
++                                      allocation.width / 2,
++                                      allocation.height / 2,
++                                      &x, &y);
++    command = g_strdup_printf ("mate-wayland-desktop-brightness --edge %s --pos %d",
++                               edge, along_x ? x : y);
++    g_spawn_command_line_async (command, NULL);
++    g_free (command);
++    return TRUE;
++}
++
+ /* Allocate the widgets for the applet and connect our signals.
+  */
+ static gint
+@@ -1101,6 +1223,16 @@
+                       G_CALLBACK (size_allocate),
+                       battstat);
+ 
++    gtk_widget_add_events (battstat->applet,
++                           GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK |
++                           GDK_BUTTON_PRESS_MASK);
++    g_signal_connect (battstat->applet, "button-press-event",
++                      G_CALLBACK (click_brightness),
++                      battstat);
++    g_signal_connect (battstat->applet, "scroll-event",
++                      G_CALLBACK (scroll_brightness),
++                      battstat);
++
+     return FALSE;
+ }
+ 

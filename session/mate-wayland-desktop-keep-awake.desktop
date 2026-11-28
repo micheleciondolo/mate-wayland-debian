@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Keep Awake
+Comment=Stop the screen locking and switching off by itself; start again to switch off
+Exec=mate-wayland-desktop-switch keep-awake
+Icon=caffeine-infinite-timer-symbolic
+Terminal=false
+Categories=GTK;Utility;
