@@ -7,7 +7,8 @@
 #            https://example.github.io/mate-wayland-debian
 #
 # Signs with the first secret key in the caller's GnuPG keyring (or the one
-# named by $GPG_KEY). Needs apt-ftparchive (apt-utils) and gpg.
+# named by $GPG_KEY); a passphrase, if the key has one, is read from
+# $GPG_PASSPHRASE. Needs apt-ftparchive (apt-utils) and gpg.
 #
 # Output:
 #   <out>/pool/main/*.deb
@@ -61,8 +62,14 @@ apt-ftparchive \
     release "dists/$suite" > Release.tmp
 mv Release.tmp "dists/$suite/Release"
 
-gpg --batch --yes --local-user "$key" --clearsign -o "dists/$suite/InRelease" "dists/$suite/Release"
-gpg --batch --yes --local-user "$key" -abs -o "dists/$suite/Release.gpg" "dists/$suite/Release"
+# The key's passphrase, if it has one, comes from $GPG_PASSPHRASE (there is
+# no terminal to type it into on a build server).
+sign() {
+    printf '%s' "${GPG_PASSPHRASE:-}" |
+        gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --local-user "$key" "$@"
+}
+sign --clearsign -o "dists/$suite/InRelease" "dists/$suite/Release"
+sign -abs -o "dists/$suite/Release.gpg" "dists/$suite/Release"
 gpg --batch --armor --export "$key" > mate-wayland-debian.asc
 
 cat > setup.sh <<SETUP

@@ -64,7 +64,8 @@ sudo env DISTRO=debian SUITE=forky ./packaging/test-install.sh public
 1. Make a signing key (no passphrase, used only to sign this repository):
    `gpg --quick-gen-key "MATE Wayland Debian <you@example.com>" rsa4096 sign never`
 2. Put the output of `gpg --armor --export-secret-keys "MATE Wayland Debian"`
-   in the repository secret `GPG_PRIVATE_KEY`.
+   in the repository secret `GPG_PRIVATE_KEY`. If the key has a passphrase,
+   put it in the secret `GPG_PASSPHRASE`.
 3. Settings > Pages > Source: **GitHub Actions**.
 4. Actions > *Debian APT repository* > Run workflow.
 

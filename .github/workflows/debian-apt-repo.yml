@@ -3,7 +3,8 @@
 # signed APT repository on this repository's GitHub Pages site.
 #
 # Needs: the repository secret GPG_PRIVATE_KEY (an armored secret key used to
-# sign the repository) and Settings > Pages > Source: "GitHub Actions".
+# sign the repository), GPG_PASSPHRASE if that key has a passphrase, and
+# Settings > Pages > Source: "GitHub Actions".
 name: Debian APT repository
 
 on:
@@ -52,6 +53,8 @@ jobs:
           printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
 
       - name: Make the APT repository
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
           ./packaging/make-apt-repo.sh packaging/build public "$SUITE" \
