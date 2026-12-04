@@ -11,9 +11,6 @@
 
 # MATE Wayland Desktop
 
-> **This fork** builds the desktop for **Debian forky** and publishes it as an
-> APT repository. See [DEBIAN.md](DEBIAN.md).
-
 A Linux distribution built around the two-panel MATE desktop, the
 continuation of GNOME 2, running on Wayland. MATE's panel, menus, file
 manager and settings run on the [labwc](https://labwc.github.io/) compositor
