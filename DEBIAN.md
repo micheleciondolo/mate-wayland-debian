@@ -28,6 +28,7 @@ repository are pinned.
 | Debian package list without labwc: forky's own labwc is newer than the one the Ubuntu build patches | `packaging/packages-debian.conf` |
 | Rebuilt packages always get the `-99mwd` revision on Debian, so they sort above Debian's own revision of the same upstream version | `packaging/build-package.sh`, `packaging/build-all.sh` |
 | The mate-panel and mate-media builds stop with a clear message if the Wayland configure options could not be added | `packaging/*/adjust.sh` |
+| Weekly merge of the upstream project, followed by a build when it brought changes; stops without pushing on a conflict | `.github/workflows/sync-upstream.yml` |
 | Signed APT repository, `setup.sh` and a small web page | `packaging/make-apt-repo.sh` |
 | Install test on a clean Debian forky with Debian's MATE | `packaging/test-install.sh` |
 | GitHub Action: build, test, publish to Pages; weekly rebuild against forky. Each run's number goes into the package versions (`-99mwd1+gh<run>`), so installed systems receive every rebuild with `apt upgrade` | `.github/workflows/debian-apt-repo.yml`, `packaging/build-all.sh` |
@@ -37,8 +38,10 @@ The Ubuntu build and the ISO are unchanged (`DISTRO` defaults to `ubuntu`).
 ## Updates
 
 Installed systems update with the usual `sudo apt update && sudo apt upgrade`.
-The repository is rebuilt every Monday against the current forky, and
-whenever this repository's `main` changes.
+The repository is rebuilt every Monday against the current forky, whenever
+this repository's `main` changes, and every Sunday when the upstream project
+has new work (merged automatically; on a conflict the run stops and nothing
+is pushed).
 
 ## Build it yourself
 

@@ -1,0 +1,52 @@
+# Once a week, merges the newest work of the upstream project
+# (scottsturrock/mate-wayland-desktop) into this fork and, if anything came
+# in, starts the Debian build. If the merge conflicts with the Debian
+# changes, this run fails (GitHub sends an e-mail) and nothing is pushed.
+name: Sync with upstream
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 2 * * 0'   # Sundays
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge upstream
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/scottsturrock/mate-wayland-desktop
+          git fetch upstream main
+          before=$(git rev-parse HEAD)
+          if ! git merge --no-edit upstream/main; then
+            echo "::error::Upstream changes conflict with the Debian changes; merge by hand."
+            git diff --name-only --diff-filter=U
+            exit 1
+          fi
+          if [ "$(git rev-parse HEAD)" = "$before" ]; then
+            echo "Already up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git log --oneline "$before"..HEAD
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A push made with the workflow token does not start other workflows,
+      # so start the build explicitly.
+      - name: Start the Debian build
+        if: steps.merge.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run debian-apt-repo.yml --ref main
