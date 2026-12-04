@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="../artwork/banner.svg" alt="MATE Wayland Desktop" width="100%">
-</p>
-
-<p align="center">
   <img src="https://img.shields.io/badge/base-Debian%20forky%20(testing)-A81D33?style=flat-square" alt="Debian forky">
   <img src="https://img.shields.io/badge/display-Wayland-77216F?style=flat-square" alt="Wayland">
   <img src="https://img.shields.io/badge/compositor-labwc-5E2750?style=flat-square" alt="labwc">
