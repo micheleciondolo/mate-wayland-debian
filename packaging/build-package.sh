@@ -34,6 +34,12 @@ if [ -f "$here/$name/ubuntu-source" ]; then
     # packages.conf); only our patches are added.
     keep_ubuntu_source=1
     [ -d "$name-$version" ] || { echo "Ubuntu's $name is not version $version" >&2; exit 1; }
+elif [ "${DISTRO:-ubuntu}" = debian ] && [ -d "$name-$version" ]; then
+    # Debian already packages this upstream version (e.g. mate-terminal
+    # 1.28.3 in forky): rebuild Debian's source as it is, with its patches,
+    # and add ours.
+    keep_ubuntu_source=1
+    echo "Debian's $name is already $version; rebuilding it with our changes."
 else
     # Ubuntu's packaging, then swap in the newer upstream source.
     keep_ubuntu_source=0
