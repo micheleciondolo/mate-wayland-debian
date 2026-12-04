@@ -11,3 +11,7 @@ sed -i 's|rm -f debian/tmp/usr/lib/\*/\*.la|rm -f debian/tmp/usr/lib/*/*.la debi
 
 # Wayland window list and workspace switcher need libxfce4windowing.
 apt-get install -y libxfce4windowing-0-dev libgtk-layer-shell-dev
+
+# Stop here if the build options did not go in (another distribution's
+# debian/rules may word the configure line differently).
+grep -q -- '--enable-wayland' debian/rules || { echo "adjust.sh: could not add --enable-wayland to debian/rules" >&2; grep -n 'configure' debian/rules >&2; exit 1; }

@@ -1,0 +1,83 @@
+# Builds MATE 1.29 and the MATE Wayland Desktop session for Debian forky,
+# checks that they install on a clean Debian system, and publishes them as a
+# signed APT repository on this repository's GitHub Pages site.
+#
+# Needs: the repository secret GPG_PRIVATE_KEY (an armored secret key used to
+# sign the repository) and Settings > Pages > Source: "GitHub Actions".
+name: Debian APT repository
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'   # every Monday: rebuild against the latest forky
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'artwork/**', '.github/ISSUE_TEMPLATE/**']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: debian-apt-repo
+  cancel-in-progress: false
+
+env:
+  SUITE: forky
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap debian-archive-keyring apt-utils gnupg xz-utils
+
+      - name: Build the packages (Debian ${{ env.SUITE }})
+        run: sudo env DISTRO=debian SUITE="$SUITE" ./packaging/build-all.sh
+
+      - name: Import the signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "::error::Add the GPG_PRIVATE_KEY secret (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+
+      - name: Make the APT repository
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          ./packaging/make-apt-repo.sh packaging/build public "$SUITE" \
+            "https://$owner.github.io/${{ github.event.repository.name }}"
+
+      - name: Test the install on a clean Debian ${{ env.SUITE }}
+        run: sudo env DISTRO=debian SUITE="$SUITE" ./packaging/test-install.sh public
+
+      - name: Keep the packages as a download
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debs-${{ env.SUITE }}
+          path: packaging/build/*.deb
+          if-no-files-found: ignore
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

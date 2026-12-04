@@ -13,3 +13,5 @@ sed -i '/usr\/share\/dbus-1\//d' debian/*.install
 echo 'usr/share/glib-2.0/schemas/' >> debian/mate-media-common.install
 
 apt-get install -y libgtk-layer-shell-dev
+
+grep -q -- '--enable-wayland' debian/rules || { echo "adjust.sh: could not add --enable-wayland to debian/rules" >&2; grep -n 'configure' debian/rules >&2; exit 1; }

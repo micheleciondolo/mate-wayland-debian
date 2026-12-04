@@ -13,6 +13,15 @@
 #   - Nothing is deleted while anything is still mounted beneath it.
 #
 # Callers set: suite, mirror, cache.
+#
+# DISTRO selects the distribution the build systems are made of:
+#   DISTRO=ubuntu (default)  Ubuntu, as upstream
+#   DISTRO=debian            Debian (e.g. SUITE=forky MIRROR=http://deb.debian.org/debian)
+distro=${DISTRO:-ubuntu}
+case "$distro" in
+    ubuntu|debian) ;;
+    *) echo "Unknown DISTRO: $distro (ubuntu or debian)" >&2; exit 1 ;;
+esac
 
 die() { echo "$*" >&2; exit 1; }
 
@@ -61,6 +70,23 @@ mount_system() {
 
 # write_sources <root> [types]   (types: "deb" or "deb deb-src")
 write_sources() {
+    if [ "$distro" = debian ]; then
+        cat > "$1/etc/apt/sources.list.d/debian.sources" <<SOURCES
+Types: ${2:-deb}
+URIs: $mirror
+Suites: $suite $suite-updates
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: ${2:-deb}
+URIs: http://security.debian.org/debian-security/
+Suites: $suite-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+SOURCES
+        rm -f "$1/etc/apt/sources.list"
+        return 0
+    fi
     cat > "$1/etc/apt/sources.list.d/ubuntu.sources" <<SOURCES
 Types: ${2:-deb}
 URIs: $mirror
@@ -83,31 +109,45 @@ block_services() {
     chmod +x "$1/usr/sbin/policy-rc.d"
 }
 
-# The key that verifies Ubuntu's package archive. Ubuntu hosts have it
-# installed; elsewhere it is unpacked from the distribution's
-# ubuntu-keyring package into the cache, without installing anything.
+# The key that verifies the distribution's package archive. Hosts of the
+# same family have it installed; elsewhere it is unpacked from the
+# distribution's keyring package into the cache, without installing anything.
 find_keyring() {
-    keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+    if [ "$distro" = debian ]; then
+        kpkg=debian-archive-keyring; kfile=debian-archive-keyring.gpg
+    else
+        kpkg=ubuntu-keyring; kfile=ubuntu-archive-keyring.gpg
+    fi
+    keyring=/usr/share/keyrings/$kfile
     [ -f "$keyring" ] && return 0
-    keyring="$cache/keyring/ubuntu-archive-keyring.gpg"
+    keyring="$cache/keyring/$kfile"
     [ -f "$keyring" ] && return 0
     mkdir -p "$cache/keyring"
     tmp=$(mktemp -d)
-    (cd "$tmp" && apt-get download ubuntu-keyring >/dev/null 2>&1 &&
-        dpkg-deb --fsys-tarfile ubuntu-keyring_*.deb |
-        tar -x ./usr/share/keyrings/ubuntu-archive-keyring.gpg) ||
-        die "Cannot get the Ubuntu archive key. Put ubuntu-archive-keyring.gpg in $cache/keyring/."
-    cp "$tmp/usr/share/keyrings/ubuntu-archive-keyring.gpg" "$keyring"
+    (cd "$tmp" && apt-get download "$kpkg" >/dev/null 2>&1 &&
+        dpkg-deb --fsys-tarfile "$kpkg"_*.deb |
+        tar -x "./usr/share/keyrings/$kfile") ||
+        die "Cannot get the $distro archive key. Put $kfile in $cache/keyring/."
+    cp "$tmp/usr/share/keyrings/$kfile" "$keyring"
     rm -rf "$tmp"
 }
 
-# A minimal Ubuntu system in a directory.
+# A minimal Ubuntu (or Debian) system in a directory.
 bootstrap() {
     mkdir -p "$cache/debootstrap"
-    debootstrap --arch=amd64 --variant=minbase --keyring="$keyring" \
-        --cache-dir="$cache/debootstrap" \
-        --components=main,restricted,universe,multiverse \
-        "$suite" "$1" "$mirror"
+    if [ "$distro" = debian ]; then
+        # The "sid" script bootstraps any current Debian suite, also on hosts
+        # whose debootstrap is older than the suite (no script for it yet).
+        debootstrap --arch=amd64 --variant=minbase --keyring="$keyring" \
+            --cache-dir="$cache/debootstrap" \
+            --components=main,contrib,non-free,non-free-firmware \
+            "$suite" "$1" "$mirror" /usr/share/debootstrap/scripts/sid
+    else
+        debootstrap --arch=amd64 --variant=minbase --keyring="$keyring" \
+            --cache-dir="$cache/debootstrap" \
+            --components=main,restricted,universe,multiverse \
+            "$suite" "$1" "$mirror"
+    fi
     write_sources "$1"
     block_services "$1"
     rm -f "$1/etc/resolv.conf"

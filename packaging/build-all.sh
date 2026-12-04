@@ -13,8 +13,17 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(dirname "$here")
-suite=${SUITE:-resolute}
-mirror=${MIRROR:-http://archive.ubuntu.com/ubuntu}
+if [ "${DISTRO:-ubuntu}" = debian ]; then
+    suite=${SUITE:-forky}
+    mirror=${MIRROR:-http://deb.debian.org/debian}
+    # Debian carries its own labwc (newer than Ubuntu's), so the list
+    # without it.
+    packages_conf=${PACKAGES_CONF:-$here/packages-debian.conf}
+else
+    suite=${SUITE:-resolute}
+    mirror=${MIRROR:-http://archive.ubuntu.com/ubuntu}
+    packages_conf=${PACKAGES_CONF:-$here/packages.conf}
+fi
 cache="$top/iso/cache"
 builder="$cache/builder"
 . "$top/lib/ubuntu-root.sh"
@@ -58,9 +67,10 @@ fi
 # build/<name>.built records which version of a component was built and the
 # .deb files it produced. A component is rebuilt only when its version, our
 # revision, or anything in packaging/<name>/ has changed.
-grep -v '^#' "$here/packages.conf" | grep -v '^$' | while read -r name version; do
+grep -v '^#' "$packages_conf" | grep -v '^$' | while read -r name version; do
     tag=0mwd
     [ -f "$here/$name/ubuntu-source" ] && tag=99mwd
+    [ "$distro" = debian ] && tag=99mwd
     want="$name $version-$tag$revision $(cat "$here/$name"/adjust.sh "$here/$name"/patches/*.patch 2>/dev/null | sha256sum | cut -c1-16)"
     stamp="$here/build/$name.built"
     if [ "$(head -n 1 "$stamp" 2>/dev/null)" = "$want" ]; then
@@ -73,7 +83,7 @@ grep -v '^#' "$here/packages.conf" | grep -v '^$' | while read -r name version; 
             sed 1d "$stamp" | while read -r f; do rm -f "$here/build/$f"; done
             rm -f "$stamp"
         fi
-        in_root "$builder" /src/packaging/build-package.sh "$name" "$version" </dev/null
+        in_root "$builder" env DISTRO="$distro" /src/packaging/build-package.sh "$name" "$version" </dev/null
         { echo "$want"
           sed -n '/^Files:/,$p' "$here/build/${name}_$version-$tag${revision}_amd64.changes" |
               awk '{print $5}' | grep '\.deb$'

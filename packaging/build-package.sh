@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds one newer upstream MATE release as Ubuntu packages, reusing
-# Ubuntu's own packaging for that component.
+# Builds one newer upstream MATE release as Ubuntu (or Debian) packages,
+# reusing the distribution's own packaging for that component.
 #
 # Runs inside the Ubuntu build system that packaging/build-all.sh sets up;
 # do not run it on the host.
@@ -50,6 +50,10 @@ cd "$name-$version"
 # rebuild of the same version; those get -99mwd<revision>.
 tag=0mwd
 [ "$keep_ubuntu_source" -eq 1 ] && tag=99mwd
+# On Debian the same upstream version may already be in the archive (for
+# example mate-applets 1.28.1-1), and Debian's own revision would sort above
+# ours: always use the high suffix so apt keeps our Wayland builds.
+[ "${DISTRO:-ubuntu}" = debian ] && tag=99mwd
 sed -i "1s/($version-[^)]*)/($version-$tag$revision)/" debian/changelog
 head -1 debian/changelog | grep -q "($version-$tag$revision)"
 
