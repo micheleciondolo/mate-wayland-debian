@@ -116,7 +116,7 @@ fi
 # Lock after 10 minutes idle and before sleep. Skipped in try-nested.sh and
 # in the live session (booted from the ISO), where there is no password to
 # unlock with.
-if [ -z "${MATE_WAYLAND_DESKTOP_NESTED:-}" ] && ! grep -q 'boot=casper' /proc/cmdline; then
+if [ -z "${MATE_WAYLAND_DESKTOP_NESTED:-}" ] && ! grep -q -E 'boot=(casper|live)' /proc/cmdline; then
     # Five minutes after the lock the screens are switched off (any key or
     # pointer movement switches them on again). The machine is never put to
     # sleep for being idle: a laptop with its lid shut on external screens is

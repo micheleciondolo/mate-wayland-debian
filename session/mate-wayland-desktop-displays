@@ -161,7 +161,9 @@ def may_lock():
         return False
     try:
         with open("/proc/cmdline") as handle:
-            return "boot=casper" not in handle.read()
+            cmdline = handle.read()
+            # Ubuntu's live system boots with boot=casper, Debian's with boot=live.
+            return "boot=casper" not in cmdline and "boot=live" not in cmdline
     except OSError:
         return True
 
