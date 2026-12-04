@@ -101,7 +101,9 @@ Pin: release o=$origin
 Pin-Priority: 1001
 EOF
 apt-get update </dev/null
-apt-get install -y mate-wayland-desktop </dev/null
+# With its recommended packages (wdisplays for Display settings, the network
+# icon, terminal, control center), also where apt is set not to install them.
+apt-get install -y --install-recommends mate-wayland-desktop </dev/null
 echo
 echo "Done. Log out and choose the 'MATE Wayland' session on the login screen."
 SETUP
