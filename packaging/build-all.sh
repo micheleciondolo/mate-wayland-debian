@@ -59,7 +59,10 @@ mount --bind "$top" "$builder/src"
 in_root "$builder" apt-get update
 
 mkdir -p "$here/build"
-revision=$(cat "$here/revision")
+# MWD_BUILD (set by the GitHub Action to its run number) makes every rebuild
+# a new version, so apt on installed systems picks up packages rebuilt
+# against a newer Debian even when the MATE version is unchanged.
+revision=$(cat "$here/revision")${MWD_BUILD:++gh$MWD_BUILD}
 if [ "$fresh" -eq 1 ]; then
     find "$here/build" -mindepth 1 -maxdepth 1 ! -name '*.tar.xz' -exec rm -rf {} +
 fi
@@ -83,7 +86,7 @@ grep -v '^#' "$packages_conf" | grep -v '^$' | while read -r name version; do
             sed 1d "$stamp" | while read -r f; do rm -f "$here/build/$f"; done
             rm -f "$stamp"
         fi
-        in_root "$builder" env DISTRO="$distro" /src/packaging/build-package.sh "$name" "$version" </dev/null
+        in_root "$builder" env DISTRO="$distro" MWD_BUILD="${MWD_BUILD:-}" /src/packaging/build-package.sh "$name" "$version" </dev/null
         { echo "$want"
           sed -n '/^Files:/,$p' "$here/build/${name}_$version-$tag${revision}_amd64.changes" |
               awk '{print $5}' | grep '\.deb$'
@@ -94,7 +97,7 @@ grep -v '^#' "$packages_conf" | grep -v '^$' | while read -r name version; do
     in_root "$builder" sh -c "apt-get -y install $debs" </dev/null
 done
 
-in_root "$builder" /src/packaging/build-session-deb.sh </dev/null
+in_root "$builder" /src/packaging/build-session-deb.sh "0.1${MWD_BUILD:++gh$MWD_BUILD}" </dev/null
 
 # The results belong to the person who ran sudo, not to root.
 if [ -n "${SUDO_UID:-}" ]; then

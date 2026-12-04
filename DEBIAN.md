@@ -30,9 +30,15 @@ repository are pinned.
 | The mate-panel and mate-media builds stop with a clear message if the Wayland configure options could not be added | `packaging/*/adjust.sh` |
 | Signed APT repository, `setup.sh` and a small web page | `packaging/make-apt-repo.sh` |
 | Install test on a clean Debian forky with Debian's MATE | `packaging/test-install.sh` |
-| GitHub Action: build, test, publish to Pages; weekly rebuild against forky | `.github/workflows/debian-apt-repo.yml` |
+| GitHub Action: build, test, publish to Pages; weekly rebuild against forky. Each run's number goes into the package versions (`-99mwd1+gh<run>`), so installed systems receive every rebuild with `apt upgrade` | `.github/workflows/debian-apt-repo.yml`, `packaging/build-all.sh` |
 
 The Ubuntu build and the ISO are unchanged (`DISTRO` defaults to `ubuntu`).
+
+## Updates
+
+Installed systems update with the usual `sudo apt update && sudo apt upgrade`.
+The repository is rebuilt every Monday against the current forky, and
+whenever this repository's `main` changes.
 
 ## Build it yourself
 
