@@ -2,6 +2,10 @@
 # volume control in the top right as in GNOME 2.
 [org.mate.panel]
 default-layout='mate-wayland-desktop'
+# The notification area provides the tray-icon service (StatusNotifierWatcher)
+# only with this on. On Wayland it is the only way icons such as the network
+# and Bluetooth ones reach the panel; Debian's MATE settings switch it off.
+enable-sni-support=true
 
 # Look: MATE's own Menta theme, Noto Sans for text, and Ubuntu's Yaru icons
 # (orange folders) through our own icon theme, which is Yaru plus its flat

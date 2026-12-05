@@ -47,7 +47,12 @@ if command -v swaync >/dev/null; then
     fi
 fi
 
-# Panels, menus and applets.
+# Panels, menus and applets. On Wayland, tray icons (network, Bluetooth...)
+# reach the panel only through the StatusNotifierWatcher service, which the
+# notification area provides only with SNI support on. A distribution's own
+# MATE defaults can switch it off with an override that sorts after ours
+# (Debian's do), so it is switched on here, before the panel starts.
+gsettings set org.mate.panel enable-sni-support true 2>/dev/null
 start mate-panel mate-panel
 
 # Settings daemon.
