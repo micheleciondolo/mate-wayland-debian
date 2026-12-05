@@ -11,7 +11,10 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 
 install -Dm644 "$here/mikilinux/zz_mikilinux.gschema.override" "$root/usr/share/glib-2.0/schemas/zz_mikilinux.gschema.override"
-install -Dm644 "$here/mikilinux/fuzzel.ini" "$root/etc/xdg/fuzzel/fuzzel.ini"
+# Debian's fuzzel package owns /etc/xdg/fuzzel/fuzzel.ini, so Mikilinux's
+# colours live here and mikilinux-launcher passes them to fuzzel.
+install -Dm644 "$here/mikilinux/fuzzel.ini" "$root/usr/share/mikilinux/fuzzel.ini"
+install -Dm755 "$here/mikilinux/mikilinux-launcher" "$root/usr/bin/mikilinux-launcher"
 # labwc reads themerc-override from its configuration folder, which for this
 # session is /etc/xdg/mate-wayland-desktop (or the user's own copy).
 install -Dm644 "$here/mikilinux/themerc-override" "$root/etc/xdg/mate-wayland-desktop/themerc-override"

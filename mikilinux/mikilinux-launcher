@@ -1,0 +1,10 @@
+#!/bin/sh
+# Mikilinux app launcher: fuzzel in Arc-Dark colours. A person's own
+# ~/.config/fuzzel/fuzzel.ini wins; otherwise Mikilinux's settings are used.
+# (Debian's fuzzel package owns /etc/xdg/fuzzel/fuzzel.ini, so ours lives
+# in its own place and is passed with --config.)
+own="${XDG_CONFIG_HOME:-$HOME/.config}/fuzzel/fuzzel.ini"
+if [ -f "$own" ]; then
+    exec fuzzel "$@"
+fi
+exec fuzzel --config=/usr/share/mikilinux/fuzzel.ini "$@"
