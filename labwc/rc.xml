@@ -46,6 +46,13 @@
     <keybind key="A-F2">
       <action name="Execute" command="mate-panel --run-dialog"/>
     </keybind>
+    <!-- Search and start an application: Super on its own, or Super+Space -->
+    <keybind key="Super_L" onRelease="yes">
+      <action name="Execute" command="fuzzel"/>
+    </keybind>
+    <keybind key="W-space">
+      <action name="Execute" command="fuzzel"/>
+    </keybind>
     <keybind key="C-A-t">
       <action name="Execute" command="mate-terminal"/>
     </keybind>

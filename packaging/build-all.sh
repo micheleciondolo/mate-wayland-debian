@@ -98,6 +98,10 @@ grep -v '^#' "$packages_conf" | grep -v '^$' | while read -r name version; do
 done
 
 in_root "$builder" /src/packaging/build-session-deb.sh "0.1${MWD_BUILD:++gh$MWD_BUILD}" </dev/null
+# Mikilinux's own defaults (theme, icons, launcher), Debian build only.
+if [ "$distro" = debian ]; then
+    in_root "$builder" /src/packaging/build-mikilinux-deb.sh "0.1${MWD_BUILD:++gh$MWD_BUILD}" </dev/null
+fi
 
 # The results belong to the person who ran sudo, not to root.
 if [ -n "${SUDO_UID:-}" ]; then

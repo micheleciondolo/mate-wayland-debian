@@ -1,0 +1,13 @@
+# Mikilinux defaults: Arc-Dark theme and Papirus-Dark icons.
+# Named zz_ so it is applied after every other override, including
+# mate-wayland-desktop's (90_) and Debian's own MATE defaults.
+
+[org.mate.interface]
+gtk-theme='Arc-Dark'
+icon-theme='Papirus-Dark'
+
+# GTK applications running natively on Wayland read these, not MATE's.
+[org.gnome.desktop.interface]
+gtk-theme='Arc-Dark'
+icon-theme='Papirus-Dark'
+color-scheme='prefer-dark'

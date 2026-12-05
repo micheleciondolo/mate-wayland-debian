@@ -78,6 +78,18 @@ Debian 13 (trixie) has the same MATE as forky but a much older labwc, which
 would have to be rebuilt along with wlroots. Forky is the future Debian 14:
 when it becomes stable, this repository moves to stable with it.
 
+## Mikilinux defaults
+
+On top of the upstream desktop, this repository's `mikilinux-settings`
+package sets my own taste, kept apart from upstream's files:
+
+- **Arc-Dark** theme and **Papirus-Dark** icons
+- the **fuzzel** app launcher on **Super** (or Super+Space), in matching colours
+- Arc-Dark window title bars and menus
+
+It is the first piece of **Mikilinux MATE**, a Debian-based distribution
+built on this work.
+
 ## Ideas
 
 - **Sharp 1.25 scaling.** MATE is GTK 3, which cannot draw at fractional
