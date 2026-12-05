@@ -16,3 +16,9 @@ cursor-theme='DMZ-Black'
 # Black mouse pointer (DMZ-Black, from dmz-cursor-theme).
 [org.mate.peripherals-mouse]
 cursor-theme='DMZ-Black'
+
+# The session's own panel layout for new users. mate-wayland-desktop sets it
+# too (90_), but Debian's MATE defaults come after that and put Debian's
+# X11 layout back, with applets that do not work on Wayland.
+[org.mate.panel]
+default-layout='mate-wayland-desktop'
