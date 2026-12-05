@@ -77,6 +77,12 @@ for agent in \
     if [ -x "$agent" ]; then start polkit "$agent"; break; fi
 done
 
+# Tray icons reach the panel through the StatusNotifierWatcher service of
+# its notification area, which appears a few seconds after the panel
+# starts. Blueman checks for it only once: started earlier, it shows no
+# icon at all. So wait for the service first (at most ten seconds).
+gdbus wait --session --timeout 10 org.kde.StatusNotifierWatcher 2>/dev/null || true
+
 # Network icon in the notification area. On Wayland the panel only shows
 # "indicator" style tray icons, so nm-applet must run in that mode.
 if command -v nm-applet >/dev/null; then
