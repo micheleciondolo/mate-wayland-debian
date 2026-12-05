@@ -40,6 +40,19 @@ ALREADY_STARTED = {
     "swaync.desktop",
 }
 
+# X11-only programs that a full MATE (or Cinnamon) installation starts at
+# login, as on Debian's MATE live image. In this session they do nothing
+# useful and get in the way: the session has its own power and lock
+# helpers, the volume icon is the panel's applet, and xapp-sn-watcher takes
+# the tray-icon service the panel's notification area must own, so icons
+# such as the network one never appear.
+NOT_ON_WAYLAND = {
+    "mate-power-manager.desktop",
+    "mate-screensaver.desktop",
+    "mate-volume-control-status-icon.desktop",
+    "xapp-sn-watcher.desktop",
+}
+
 
 def log(*words):
     print(*words, flush=True)
@@ -92,7 +105,12 @@ def wanted(path):
         return None, "only for " + ", ".join(only)
     if "MATE" in (get("NotShowIn") or "").split(";"):
         return None, "not for MATE"
-    app = DesktopAppInfo.new_from_filename(path)
+    try:
+        app = DesktopAppInfo.new_from_filename(path)
+    except TypeError:
+        # Newer PyGObject raises instead of returning None ("constructor
+        # returned NULL"), which stopped every entry after this one.
+        app = None
     if app is None:
         return None, "nothing to run (no Exec, or TryExec not found)"
     return app, None
@@ -102,6 +120,9 @@ def main():
     for name, path in sorted(entries().items()):
         if name in ALREADY_STARTED:
             log("left out, the session starts it:", name)
+            continue
+        if name in NOT_ON_WAYLAND:
+            log("left out, X11 only:", name)
             continue
         app, reason = wanted(path)
         if app is None:

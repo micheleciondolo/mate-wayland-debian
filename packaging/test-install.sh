@@ -2,8 +2,9 @@
 # Checks that the APT repository made by make-apt-repo.sh installs on a clean
 # Debian system: bootstraps Debian $SUITE in iso/cache/testroot, installs the
 # MATE desktop from Debian, adds the repository (from a local directory) with
-# the same pin setup.sh uses, and installs mate-wayland-desktop. Fails if apt
-# cannot resolve the dependencies or if Debian's MATE is not replaced.
+# the same pin setup.sh uses, and installs what setup.sh installs. Fails if
+# apt cannot resolve the dependencies or if any of Debian's MATE packages is
+# not replaced.
 #
 # Usage: sudo env DISTRO=debian SUITE=forky packaging/test-install.sh <repo dir>
 set -eu
@@ -29,8 +30,9 @@ mkdir -p "$root/repo"
 mount --bind "$repo" "$root/repo"
 
 in_root "$root" apt-get update
-# What a user of the Debian MATE live image already has.
-in_root "$root" apt-get -y install mate-desktop-environment-core lightdm
+# What a user of the Debian MATE live image already has: the full MATE
+# desktop, whose packages the repository must all replace.
+in_root "$root" apt-get -y install mate-desktop-environment lightdm
 echo "== Debian's MATE:"
 in_root "$root" dpkg-query -W mate-panel caja
 
@@ -47,12 +49,20 @@ Pin: release o=mate-wayland-debian
 Pin-Priority: 1001
 EOF
 in_root "$root" apt-get update
-in_root "$root" apt-get -y install mate-wayland-desktop
+# The same packages setup.sh installs.
+packages=$(cat "$repo/packages.txt")
+in_root "$root" apt-get -y install --install-recommends $packages \
+    xdg-desktop-portal-wlr xdg-desktop-portal-gtk network-manager-applet \
+    pavucontrol gammastep
 
-echo "== After installing mate-wayland-desktop:"
-in_root "$root" dpkg-query -W mate-panel caja mate-desktop mate-media labwc mate-wayland-desktop
-in_root "$root" dpkg-query -W -f='${Version}\n' mate-panel | grep -q mwd ||
-    die "mate-panel is still Debian's, not the Wayland build."
+echo "== After installing the repository's packages:"
+in_root "$root" dpkg-query -W labwc $packages
+# Every package of the repository must now be ours: one left at Debian's
+# version (as mate-control-center once was) keeps the X11 behaviour.
+for p in $packages; do
+    in_root "$root" dpkg-query -W -f='${Version}\n' "$p" | grep -q -e mwd -e '+gh' ||
+        die "$p is still Debian's, not the Wayland build."
+done
 [ -f "$root/usr/share/wayland-sessions/mate-wayland-desktop.desktop" ] ||
     die "The session entry is missing."
 echo "Install test passed."

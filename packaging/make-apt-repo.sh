@@ -47,6 +47,16 @@ done
 echo "$found packages"
 
 cd "$out"
+
+# Every runtime package of the repository (not -dev/-doc). setup.sh installs
+# them all by name: installing only mate-wayland-desktop leaves Debian's own
+# mate-control-center, mate-settings-daemon etc. in place when they are
+# already installed, and those are the X11 versions (Display opens the X11
+# tool, Mouse and Keyboard crash).
+runtime=$(for deb in pool/main/*.deb; do dpkg-deb -f "$deb" Package; done |
+    grep -v -E -- '-(dev|doc)$' | sort -u | tr '\n' ' ')
+printf '%s\n' $runtime > packages.txt
+
 apt-ftparchive --arch amd64 packages pool/main > "dists/$suite/main/binary-amd64/Packages"
 gzip -9kn "dists/$suite/main/binary-amd64/Packages"
 xz -9k "dists/$suite/main/binary-amd64/Packages"
@@ -101,9 +111,13 @@ Pin: release o=$origin
 Pin-Priority: 1001
 EOF
 apt-get update </dev/null
-# With its recommended packages (wdisplays for Display settings, the network
-# icon, terminal, control center), also where apt is set not to install them.
-apt-get install -y --install-recommends mate-wayland-desktop </dev/null
+# Every MATE package this repository rebuilds, so all of them replace
+# Debian's, and the session's recommended packages (also where apt is set
+# not to install them), and the pieces the upstream ISO adds around the
+# session: the wlroots and GTK portals, the network and sound tools.
+apt-get install -y --install-recommends $runtime \\
+    xdg-desktop-portal-wlr xdg-desktop-portal-gtk network-manager-applet \\
+    pavucontrol gammastep </dev/null
 echo
 echo "Done. Log out and choose the 'MATE Wayland' session on the login screen."
 SETUP
