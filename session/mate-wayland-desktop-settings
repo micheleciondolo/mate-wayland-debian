@@ -25,4 +25,19 @@ def on_changed(settings, key):
 
 
 mate.connect("changed", on_changed)
+
+# The pointer theme and size, from MATE's Appearance settings (Pointer
+# tab). Applications pick the change up at once; labwc's own pointer over
+# the desktop and title bars changes at the next login.
+mouse = Gio.Settings.new("org.mate.peripherals-mouse")
+
+
+def on_mouse_changed(settings, key):
+    if key == "cursor-theme":
+        gnome.set_string("cursor-theme", settings.get_string(key))
+    elif key == "cursor-size":
+        gnome.set_int("cursor-size", settings.get_int(key))
+
+
+mouse.connect("changed", on_mouse_changed)
 GLib.MainLoop().run()

@@ -1,4 +1,4 @@
-# Mikilinux defaults: Arc-Dark theme and Papirus-Dark icons.
+# Mikilinux defaults: Arc-Dark theme, Papirus-Dark icons, a black pointer.
 # Named zz_ so it is applied after every other override, including
 # mate-wayland-desktop's (90_) and Debian's own MATE defaults.
 
@@ -11,3 +11,8 @@ icon-theme='Papirus-Dark'
 gtk-theme='Arc-Dark'
 icon-theme='Papirus-Dark'
 color-scheme='prefer-dark'
+cursor-theme='DMZ-Black'
+
+# Black mouse pointer (DMZ-Black, from dmz-cursor-theme).
+[org.mate.peripherals-mouse]
+cursor-theme='DMZ-Black'

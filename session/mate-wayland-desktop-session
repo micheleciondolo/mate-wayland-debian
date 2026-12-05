@@ -37,6 +37,23 @@ fi
 log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/mate-wayland-desktop"
 mkdir -p "$log_dir"
 
+# Mouse pointer: the theme chosen in MATE's Appearance settings. labwc (the
+# pointer over the desktop, title bars and panels) reads it from
+# XCURSOR_THEME when it starts; GTK applications on Wayland read
+# org.gnome.desktop.interface, which mate-wayland-desktop-settings keeps in
+# step while the session runs.
+cursor_theme=$(gsettings get org.mate.peripherals-mouse cursor-theme 2>/dev/null | tr -d "'")
+cursor_size=$(gsettings get org.mate.peripherals-mouse cursor-size 2>/dev/null)
+if [ -n "$cursor_theme" ]; then
+    export XCURSOR_THEME="$cursor_theme"
+    gsettings set org.gnome.desktop.interface cursor-theme "$cursor_theme" 2>/dev/null || true
+fi
+case "$cursor_size" in
+    ''|*[!0-9]*) ;;
+    *) export XCURSOR_SIZE="$cursor_size"
+       gsettings set org.gnome.desktop.interface cursor-size "$cursor_size" 2>/dev/null || true ;;
+esac
+
 # Normal start, using the graphics card.
 started=$(date +%s)
 labwc -C "$config_dir" >"$log_dir/labwc.log" 2>&1

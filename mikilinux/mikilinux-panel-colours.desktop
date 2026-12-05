@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Mikilinux panel colours
+Comment=Dark panels in the Arc-Dark colour
+Exec=mikilinux-panel-colours
+OnlyShowIn=MATE;
+NoDisplay=true
+X-MATE-Autostart-Phase=Applications

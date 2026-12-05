@@ -15,6 +15,9 @@ install -Dm644 "$here/mikilinux/zz_mikilinux.gschema.override" "$root/usr/share/
 # colours live here and mikilinux-launcher passes them to fuzzel.
 install -Dm644 "$here/mikilinux/fuzzel.ini" "$root/usr/share/mikilinux/fuzzel.ini"
 install -Dm755 "$here/mikilinux/mikilinux-launcher" "$root/usr/bin/mikilinux-launcher"
+# Dark panels: per-user panel settings, so set at login by a small script.
+install -Dm755 "$here/mikilinux/mikilinux-panel-colours" "$root/usr/bin/mikilinux-panel-colours"
+install -Dm644 "$here/mikilinux/mikilinux-panel-colours.desktop" "$root/etc/xdg/autostart/mikilinux-panel-colours.desktop"
 # labwc reads themerc-override from its configuration folder, which for this
 # session is /etc/xdg/mate-wayland-desktop (or the user's own copy).
 install -Dm644 "$here/mikilinux/themerc-override" "$root/etc/xdg/mate-wayland-desktop/themerc-override"
@@ -25,12 +28,13 @@ Package: mikilinux-settings
 Version: $version
 Architecture: all
 Maintainer: Michele Ippoliti <micheleciondolo@users.noreply.github.com>
-Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, fuzzel
+Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, dmz-cursor-theme, fuzzel
 Section: x11
 Priority: optional
 Description: Mikilinux defaults for the MATE Wayland session
  Arc-Dark theme, Papirus-Dark icons, the fuzzel app launcher on the Super
- key in matching colours and Arc-Dark window title bars.
+ key in matching colours, Arc-Dark window title bars and panels, and a
+ black mouse pointer.
 CONTROL
 cat > "$root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
