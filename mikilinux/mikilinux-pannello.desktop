@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Pannello
+Name[it]=Pannello
+GenericName=Panel settings
+GenericName[it]=Impostazioni del pannello
+Comment=Order, add and place the panel's items, without dragging
+Comment[it]=Ordina, aggiungi e posiziona gli elementi del pannello, senza trascinarli
+Exec=mikilinux-pannello
+Icon=mate-panel
+Terminal=false
+Categories=Settings;DesktopSettings;GTK;X-MATE-PersonalSettings;
+Keywords=panel;applet;pannello;barra;
+OnlyShowIn=MATE;
+StartupNotify=true

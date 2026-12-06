@@ -15,6 +15,9 @@ install -Dm644 "$here/mikilinux/zz_mikilinux.gschema.override" "$root/usr/share/
 # colours live here and mikilinux-launcher passes them to fuzzel.
 install -Dm644 "$here/mikilinux/fuzzel.ini" "$root/usr/share/mikilinux/fuzzel.ini"
 install -Dm755 "$here/mikilinux/mikilinux-launcher" "$root/usr/bin/mikilinux-launcher"
+# Panel settings without dragging (dragging on the panel jumps on Wayland).
+install -Dm755 "$here/mikilinux/mikilinux-pannello" "$root/usr/bin/mikilinux-pannello"
+install -Dm644 "$here/mikilinux/mikilinux-pannello.desktop" "$root/usr/share/applications/mikilinux-pannello.desktop"
 # labwc reads themerc-override from its configuration folder, which for this
 # session is /etc/xdg/mate-wayland-desktop (or the user's own copy).
 install -Dm644 "$here/mikilinux/themerc-override" "$root/etc/xdg/mate-wayland-desktop/themerc-override"
@@ -25,14 +28,14 @@ Package: mikilinux-settings
 Version: $version
 Architecture: all
 Maintainer: Michele Ippoliti <micheleciondolo@users.noreply.github.com>
-Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, dmz-cursor-theme, fuzzel
+Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, dmz-cursor-theme, fuzzel, python3-gi, gir1.2-gtk-3.0
 Recommends: blueman, network-manager-applet, pavucontrol, gammastep, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor
 Section: x11
 Priority: optional
 Description: Mikilinux defaults for the MATE Wayland session
  Arc-Dark theme, Papirus-Dark icons, the fuzzel app launcher on the Super
  key in matching colours, Arc-Dark window title bars and a black mouse
- pointer.
+ pointer, and "Pannello", a window to arrange the panel's items.
 CONTROL
 cat > "$root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
