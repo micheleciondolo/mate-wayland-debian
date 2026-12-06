@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Notifications
+Name[it]=Notifiche
+Comment=Past notifications and Do not disturb
+Comment[it]=Notifiche passate e Non disturbare
+Exec=swaync-client -t -sw
+Icon=preferences-system-notifications
+Terminal=false
+Categories=Utility;GTK;
+Keywords=notification;notifications;notifiche;cronologia;
+OnlyShowIn=MATE;

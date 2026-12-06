@@ -35,6 +35,7 @@ install -Dm755 "$here/session/mate-wayland-desktop-switch" "$root/usr/bin/mate-w
 install -Dm755 "$here/session/mate-wayland-desktop-brightness" "$root/usr/bin/mate-wayland-desktop-brightness"
 install -Dm644 "$here/session/mate-wayland-desktop-keep-awake.desktop" "$root/usr/share/applications/mate-wayland-desktop-keep-awake.desktop"
 install -Dm644 "$here/session/mate-wayland-desktop-do-not-disturb.desktop" "$root/usr/share/applications/mate-wayland-desktop-do-not-disturb.desktop"
+install -Dm644 "$here/session/mate-wayland-desktop-notifications.desktop" "$root/usr/share/applications/mate-wayland-desktop-notifications.desktop"
 install -Dm644 "$here/session/gtklock/config.ini" "$root/etc/xdg/gtklock/config.ini"
 install -Dm644 "$here/session/gtklock/style.css" "$root/etc/xdg/gtklock/style.css"
 install -Dm755 "$here/session/mate-wayland-desktop-wallpaper" "$root/usr/bin/mate-wayland-desktop-wallpaper"
