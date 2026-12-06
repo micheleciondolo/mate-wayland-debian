@@ -79,6 +79,34 @@ def entries():
     return found
 
 
+def condition_met(condition):
+    """AutostartCondition, as mate-session reads it. The common one is
+    "GSettings <schema> <key>": start only when that setting is true (Orca,
+    the screen reader, uses it, and without this check it read the screen
+    aloud at every login). "if-exists" / "unless-exists" look for a file in
+    the configuration folder; GNOME-only conditions never hold here."""
+    kind, _, rest = condition.strip().partition(" ")
+    kind = kind.lower()
+    if kind == "gsettings":
+        parts = rest.split()
+        if len(parts) != 2:
+            return False
+        schema, key = parts
+        source = Gio.SettingsSchemaSource.get_default()
+        found = source.lookup(schema, True) if source else None
+        if found is None or not found.has_key(key):
+            return False
+        return bool(Gio.Settings.new(schema).get_boolean(key))
+    if kind in ("if-exists", "unless-exists"):
+        config = GLib.get_user_config_dir()
+        exists = GLib.file_test(GLib.build_filenamev([config, rest.strip()]),
+                                GLib.FileTest.EXISTS)
+        return exists if kind == "if-exists" else not exists
+    if kind in ("gnome", "gnome3"):
+        return False
+    return True
+
+
 def wanted(path):
     keys = GLib.KeyFile()
     try:
@@ -105,6 +133,9 @@ def wanted(path):
         return None, "only for " + ", ".join(only)
     if "MATE" in (get("NotShowIn") or "").split(";"):
         return None, "not for MATE"
+    condition = get("AutostartCondition") or get("X-MATE-AutostartCondition")
+    if condition and not condition_met(condition):
+        return None, "condition not met: " + condition
     try:
         app = DesktopAppInfo.new_from_filename(path)
     except TypeError:
