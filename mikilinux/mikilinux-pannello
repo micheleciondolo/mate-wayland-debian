@@ -389,6 +389,7 @@ class Window(Gtk.ApplicationWindow):
         self.catalog = load_applet_catalog()
         self.model = PanelModel()
         self.dirty = False
+        self.refreshing = False
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=12)
         self.add(outer)
@@ -501,6 +502,18 @@ class Window(Gtk.ApplicationWindow):
     def _refresh(self, keep=None):
         if self.toplevel is None:
             return
+        # Rebuilding the lists unselects and reselects rows; the tools must
+        # not follow those in-between states (a spin button made insensitive
+        # while its button is held keeps GTK waiting for a release that
+        # never comes: the window froze).
+        self.refreshing = True
+        try:
+            self._rebuild(keep)
+        finally:
+            self.refreshing = False
+        self._update_tools()
+
+    def _rebuild(self, keep):
         self.height.handler_block_by_func(self._height_changed)
         self.height.set_value(self.model.heights.get(self.toplevel, 24))
         self.height.handler_unblock_by_func(self._height_changed)
@@ -511,19 +524,26 @@ class Window(Gtk.ApplicationWindow):
                 row = Gtk.ListBoxRow()
                 box = Gtk.Box(spacing=8, margin=4)
                 box.pack_start(icon_image(item.icon(self.catalog), Gtk.IconSize.MENU), False, False, 0)
-                label = item.title(self.catalog)
-                if zone == "start" and item.position:
-                    label += "  ·  %d px" % item.position
-                box.pack_start(Gtk.Label(label=label, xalign=0, ellipsize=Pango.EllipsizeMode.END), True, True, 0)
+                label = Gtk.Label(label=self._row_text(item, zone), xalign=0,
+                                  ellipsize=Pango.EllipsizeMode.END)
+                box.pack_start(label, True, True, 0)
                 row.add(box)
                 row.item = item
+                row.label = label
                 lb.add(row)
                 if item is keep:
                     lb.select_row(row)
             lb.show_all()
-        self._update_tools()
+
+    def _row_text(self, item, zone):
+        text = item.title(self.catalog)
+        if zone == "start" and item.position:
+            text += "  ·  %d px" % item.position
+        return text
 
     def _on_selected(self, lb, row, zone):
+        if self.refreshing:
+            return
         if row is not None:
             for other, olb in self.lists.items():
                 if olb is not lb:
@@ -587,7 +607,11 @@ class Window(Gtk.ApplicationWindow):
             return
         item.position = spin.get_value_as_int()
         self._changed()
-        self._refresh(keep=item)
+        # Only the selected row's text changes: no rebuild while the +/-
+        # button is held.
+        row = self.lists[zone].get_selected_row()
+        if row is not None:
+            row.label.set_text(self._row_text(item, zone))
 
     def _height_changed(self, spin):
         self.model.heights[self.toplevel] = spin.get_value_as_int()
