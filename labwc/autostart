@@ -136,7 +136,7 @@ if [ -z "${MATE_WAYLAND_DESKTOP_NESTED:-}" ] && ! grep -q -E 'boot=(casper|live)
     else
         start swayidle swayidle -w \
             timeout 600 'mate-wayland-desktop-lock' \
-            before-sleep 'mate-wayland-desktop-lock'
+            before-sleep 'mate-wayland-desktop-lock; sleep 1'
     fi
 fi
 

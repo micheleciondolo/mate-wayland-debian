@@ -49,7 +49,11 @@ fi
 if [ "$SUSPEND_AC_MINUTES" -gt 0 ]; then
     set -- "$@" timeout $((SUSPEND_AC_MINUTES * 60)) 'mate-wayland-desktop-idle-suspend-ac'
 fi
-set -- "$@" before-sleep 'mate-wayland-desktop-lock'
+# Before sleep: lock, then give the lock screen a second to be really shown.
+# Sleeping as soon as gtklock reports the lock left the last picture of the
+# desktop on the screen, and on waking it showed for a moment before the
+# lock screen did. (logind allows up to 5 seconds for this.)
+set -- "$@" before-sleep 'mate-wayland-desktop-lock; sleep 1'
 # "Lock" from logind (the lid set to lock in Impostazioni Mikilinux, or
 # loginctl lock-session) locks the screen too.
 set -- "$@" lock 'mate-wayland-desktop-lock'
