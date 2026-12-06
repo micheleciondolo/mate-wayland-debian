@@ -32,7 +32,7 @@ Version: $version
 Architecture: all
 Maintainer: Michele Ippoliti <micheleciondolo@users.noreply.github.com>
 Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, dmz-cursor-theme, fuzzel, python3-gi, gir1.2-gtk-3.0
-Recommends: blueman, network-manager-applet, pavucontrol, gammastep, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor
+Recommends: blueman, network-manager-applet, pavucontrol, gammastep, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor, power-profiles-daemon
 Section: x11
 Priority: optional
 Description: Mikilinux defaults for the MATE Wayland session

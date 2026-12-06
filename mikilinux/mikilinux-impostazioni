@@ -90,6 +90,38 @@ def restart_idle():
     return True
 
 
+PROFILE_NAMES = [("performance", "Prestazioni"), ("balanced", "Bilanciata"),
+                 ("power-saver", "Risparmio energetico")]
+
+
+def power_profiles():
+    """(available profiles, active one) from power-profiles-daemon, or
+    (None, None) when it is not installed or not running."""
+    if not shutil.which("powerprofilesctl"):
+        return None, None
+    try:
+        out = subprocess.run(["powerprofilesctl", "list"], capture_output=True,
+                             text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None, None
+    available, active = [], None
+    for line in out.splitlines():
+        match = re.match(r"^(\*?)\s*([a-z-]+):\s*$", line)
+        if match:
+            available.append(match.group(2))
+            if match.group(1):
+                active = match.group(2)
+    return (available or None), active
+
+
+def set_power_profile(name):
+    try:
+        return subprocess.run(["powerprofilesctl", "set", name], capture_output=True,
+                              timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def read_input():
     values = {cat: dict(v) for cat, v in INPUT_DEFAULTS.items()}
     try:
@@ -235,9 +267,38 @@ class Window(Gtk.ApplicationWindow):
         page.pack_start(note("0 = mai. Prima di ogni sospensione lo schermo viene bloccato.\n"
                              "La sospensione a batteria scatta solo quando il computer va a batteria."),
                         False, False, 0)
+
+        page.pack_start(Gtk.Separator(), False, False, 6)
+        page.pack_start(heading("Modalità energetica"), False, False, 0)
+        available, active = power_profiles()
+        if available is None:
+            page.pack_start(note("Per scegliere tra Prestazioni, Bilanciata e Risparmio serve "
+                                 "power-profiles-daemon:\n    sudo apt install power-profiles-daemon"),
+                            False, False, 0)
+        else:
+            row = Gtk.Box(spacing=12)
+            row.pack_start(Gtk.Label(label="Modalità", xalign=0), False, False, 0)
+            combo = Gtk.ComboBoxText()
+            for key, name in PROFILE_NAMES:
+                if key in available:
+                    combo.append(key, name)
+            if active:
+                combo.set_active_id(active)
+            combo.connect("changed", self._profile_changed)
+            row.pack_start(combo, False, False, 0)
+            page.pack_start(row, False, False, 0)
+            page.pack_start(note("La scelta resta anche dopo il riavvio. "
+                                 "Prestazioni consuma più batteria."), False, False, 0)
         if in_live_or_nested():
             page.pack_start(note("Sessione live: qui il blocco e la sospensione sono spenti."), False, False, 0)
         return page
+
+    def _profile_changed(self, combo):
+        name = combo.get_active_id()
+        if name and set_power_profile(name):
+            self.status.set_text("Modalità energetica: %s." % combo.get_active_text())
+        elif name:
+            self.status.set_text("Non sono riuscito a impostare la modalità energetica.")
 
     def _idle_changed(self, spin, key):
         self.idle[key] = spin.get_value_as_int()
