@@ -21,6 +21,10 @@ install -Dm644 "$here/mikilinux/mikilinux-pannello.desktop" "$root/usr/share/app
 # Power (idle lock, screens off, sleep) and touchpad/mouse settings.
 install -Dm755 "$here/mikilinux/mikilinux-impostazioni" "$root/usr/bin/mikilinux-impostazioni"
 install -Dm644 "$here/mikilinux/mikilinux-impostazioni.desktop" "$root/usr/share/applications/mikilinux-impostazioni.desktop"
+# What closing the lid does: written to logind's settings as root, asked
+# through polkit.
+install -Dm755 "$here/mikilinux/mikilinux-lid" "$root/usr/libexec/mikilinux/mikilinux-lid"
+install -Dm644 "$here/mikilinux/org.mikilinux.lid.policy" "$root/usr/share/polkit-1/actions/org.mikilinux.lid.policy"
 # labwc reads themerc-override from its configuration folder, which for this
 # session is /etc/xdg/mate-wayland-desktop (or the user's own copy).
 install -Dm644 "$here/mikilinux/themerc-override" "$root/etc/xdg/mate-wayland-desktop/themerc-override"
@@ -31,7 +35,7 @@ Package: mikilinux-settings
 Version: $version
 Architecture: all
 Maintainer: Michele Ippoliti <micheleciondolo@users.noreply.github.com>
-Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, dmz-cursor-theme, fuzzel, python3-gi, gir1.2-gtk-3.0
+Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, dmz-cursor-theme, fuzzel, python3-gi, gir1.2-gtk-3.0, pkexec | policykit-1
 Recommends: blueman, network-manager-applet, pavucontrol, gammastep, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor, power-profiles-daemon
 Section: x11
 Priority: optional

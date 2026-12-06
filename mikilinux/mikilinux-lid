@@ -1,0 +1,26 @@
+#!/bin/sh
+# Mikilinux: what closing the laptop lid does, for logind. Run as root by
+# Impostazioni Mikilinux (through pkexec, which asks for the password).
+#
+#   mikilinux-lid <on battery> <plugged in>
+#
+# Each is one of: suspend hibernate poweroff lock ignore.
+set -eu
+valid() {
+    case "$1" in suspend|hibernate|poweroff|lock|ignore) return 0 ;; esac
+    echo "mikilinux-lid: unknown action '$1'" >&2
+    exit 2
+}
+[ "$#" -eq 2 ] || { echo "usage: mikilinux-lid <on battery> <plugged in>" >&2; exit 2; }
+valid "$1"
+valid "$2"
+dir=/etc/systemd/logind.conf.d
+mkdir -p "$dir"
+cat > "$dir/50-mikilinux-lid.conf" <<CONF
+# Written by Impostazioni Mikilinux (coperchio del portatile).
+[Login]
+HandleLidSwitch=$1
+HandleLidSwitchExternalPower=$2
+CONF
+# logind reads its configuration again on SIGHUP.
+systemctl kill --kill-whom=main -s HUP systemd-logind.service

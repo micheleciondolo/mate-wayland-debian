@@ -10,6 +10,9 @@ the Wayland session.
   typing, pointer speed. Written as a <libinput> section to
   ~/.config/mate-wayland-desktop/input.xml; mate-wayland-desktop-config
   merges it into the session's labwc configuration and labwc reloads it.
+- Coperchio (lid): logind's HandleLidSwitch settings, written as root by
+  mikilinux-lid through pkexec.
+- Modalità energetica: power-profiles-daemon's profile.
 - Pannello: opens mikilinux-pannello.
 """
 
@@ -122,6 +125,39 @@ def set_power_profile(name):
         return False
 
 
+LID_ACTIONS = [("suspend", "Sospendi"), ("lock", "Blocca lo schermo"),
+               ("ignore", "Non fare niente"), ("hibernate", "Iberna"),
+               ("poweroff", "Spegni")]
+LID_CONF = "/etc/systemd/logind.conf.d/50-mikilinux-lid.conf"
+LID_HELPER = "/usr/libexec/mikilinux/mikilinux-lid"
+
+
+def read_lid():
+    """(on battery, plugged in), as logind has them: Mikilinux's file, else
+    logind.conf, else logind's defaults (suspend; plugged in = on battery)."""
+    values = {}
+    for path in ("/etc/systemd/logind.conf", LID_CONF):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                for line in handle:
+                    key, _, value = line.strip().partition("=")
+                    if key in ("HandleLidSwitch", "HandleLidSwitchExternalPower") and value:
+                        values[key] = value.strip()
+        except OSError:
+            pass
+    battery = values.get("HandleLidSwitch", "suspend")
+    return battery, values.get("HandleLidSwitchExternalPower", battery)
+
+
+def write_lid(battery, plugged):
+    """Through pkexec: the system asks for the password."""
+    try:
+        return subprocess.run(["pkexec", LID_HELPER, battery, plugged],
+                              timeout=120).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def read_input():
     values = {cat: dict(v) for cat, v in INPUT_DEFAULTS.items()}
     try:
@@ -207,7 +243,7 @@ def note(text):
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Impostazioni Mikilinux")
-        self.set_default_size(640, 460)
+        self.set_default_size(720, 580)
         self.set_icon_name("preferences-system")
         self.pending = {}
 
@@ -269,6 +305,28 @@ class Window(Gtk.ApplicationWindow):
                         False, False, 0)
 
         page.pack_start(Gtk.Separator(), False, False, 6)
+        page.pack_start(heading("Chiudendo il coperchio"), False, False, 0)
+        battery, plugged = read_lid()
+        grid = Gtk.Grid(column_spacing=12, row_spacing=8)
+        self.lid = {}
+        for row, (key, label, current) in enumerate((("battery", "A batteria", battery),
+                                                    ("plugged", "Con l'alimentatore", plugged))):
+            grid.attach(Gtk.Label(label=label, xalign=0), 0, row, 1, 1)
+            combo = Gtk.ComboBoxText()
+            for action, name in LID_ACTIONS:
+                combo.append(action, name)
+            if not combo.set_active_id(current):
+                combo.append(current, current)
+                combo.set_active_id(current)
+            grid.attach(combo, 1, row, 1, 1)
+            self.lid[key] = combo
+        apply = Gtk.Button.new_with_label("Applica (chiede la password)")
+        apply.connect("clicked", self._apply_lid)
+        apply.set_sensitive(os.path.exists(LID_HELPER))
+        grid.attach(apply, 2, 1, 1, 1)
+        page.pack_start(grid, False, False, 0)
+
+        page.pack_start(Gtk.Separator(), False, False, 6)
         page.pack_start(heading("Modalità energetica"), False, False, 0)
         available, active = power_profiles()
         if available is None:
@@ -292,6 +350,14 @@ class Window(Gtk.ApplicationWindow):
         if in_live_or_nested():
             page.pack_start(note("Sessione live: qui il blocco e la sospensione sono spenti."), False, False, 0)
         return page
+
+    def _apply_lid(self, *_):
+        battery = self.lid["battery"].get_active_id()
+        plugged = self.lid["plugged"].get_active_id()
+        if write_lid(battery, plugged):
+            self.status.set_text("Coperchio: applicato.")
+        else:
+            self.status.set_text("Coperchio: non applicato (password annullata o errore).")
 
     def _profile_changed(self, combo):
         name = combo.get_active_id()

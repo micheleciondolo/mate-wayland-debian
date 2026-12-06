@@ -50,6 +50,9 @@ if [ "$SUSPEND_AC_MINUTES" -gt 0 ]; then
     set -- "$@" timeout $((SUSPEND_AC_MINUTES * 60)) 'mate-wayland-desktop-idle-suspend-ac'
 fi
 set -- "$@" before-sleep 'mate-wayland-desktop-lock'
+# "Lock" from logind (the lid set to lock in Impostazioni Mikilinux, or
+# loginctl lock-session) locks the screen too.
+set -- "$@" lock 'mate-wayland-desktop-lock'
 
 if [ -n "${MATE_WAYLAND_DESKTOP_IDLE_DRY_RUN:-}" ]; then
     printf '%s\n' "$@"
