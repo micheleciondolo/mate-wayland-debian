@@ -1,0 +1,338 @@
+#!/usr/bin/python3
+"""Impostazioni Mikilinux: the settings MATE's own windows cannot change in
+the Wayland session.
+
+- Alimentazione: when the screen locks, when the screens switch off and
+  when the computer goes to sleep (on battery / plugged in). Written to
+  ~/.config/mate-wayland-desktop/idle.conf and applied at once by
+  restarting mate-wayland-desktop-idle (swayidle).
+- Touchpad e mouse: tap to click, natural scrolling, touchpad paused while
+  typing, pointer speed. Written as a <libinput> section to
+  ~/.config/mate-wayland-desktop/input.xml; mate-wayland-desktop-config
+  merges it into the session's labwc configuration and labwc reloads it.
+- Pannello: opens mikilinux-pannello.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import xml.dom.minidom
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gio, GLib, Gtk  # noqa: E402
+
+CONFIG = os.path.join(GLib.get_user_config_dir(), "mate-wayland-desktop")
+IDLE_CONF = os.path.join(CONFIG, "idle.conf")
+INPUT_XML = os.path.join(CONFIG, "input.xml")
+RUNTIME = os.path.join(GLib.get_user_runtime_dir(), "mate-wayland-desktop", "labwc")
+
+IDLE_KEYS = [
+    # key, label, default minutes
+    ("LOCK_MINUTES", "Blocca lo schermo dopo", 10),
+    ("SCREEN_OFF_MINUTES", "Spegni lo schermo dopo", 15),
+    ("SUSPEND_BATTERY_MINUTES", "Sospendi a batteria dopo", 0),
+    ("SUSPEND_AC_MINUTES", "Sospendi con l'alimentatore dopo", 0),
+]
+
+INPUT_DEFAULTS = {
+    "touchpad": {"tap": True, "naturalScroll": True, "disableWhileTyping": True, "pointerSpeed": 0.0},
+    "default": {"naturalScroll": False, "pointerSpeed": 0.0},
+}
+
+
+# ------------------------------------------------------------- settings ---
+
+def read_idle():
+    values = {key: default for key, _, default in IDLE_KEYS}
+    try:
+        with open(IDLE_CONF, encoding="utf-8") as handle:
+            for line in handle:
+                key, _, value = line.strip().partition("=")
+                if key in values and value.isdigit():
+                    values[key] = int(value)
+    except OSError:
+        pass
+    return values
+
+
+def write_idle(values):
+    os.makedirs(CONFIG, exist_ok=True)
+    text = "# Impostazioni Mikilinux: minuti, 0 = mai.\n"
+    text += "".join("%s=%d\n" % (key, values[key]) for key, _, _ in IDLE_KEYS)
+    with open(IDLE_CONF, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def in_live_or_nested():
+    if os.environ.get("MATE_WAYLAND_DESKTOP_NESTED"):
+        return True
+    try:
+        with open("/proc/cmdline") as handle:
+            return bool(re.search(r"boot=(casper|live)", handle.read()))
+    except OSError:
+        return False
+
+
+def restart_idle():
+    """New times take effect when swayidle starts again."""
+    if in_live_or_nested() or not shutil.which("mate-wayland-desktop-idle"):
+        return False
+    subprocess.call(["pkill", "-x", "swayidle"])
+    log = os.path.join(GLib.get_user_state_dir(), "mate-wayland-desktop", "swayidle.log")
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    with open(log, "a") as out:
+        subprocess.Popen(["mate-wayland-desktop-idle"], start_new_session=True,
+                         stdout=out, stderr=out)
+    return True
+
+
+def read_input():
+    values = {cat: dict(v) for cat, v in INPUT_DEFAULTS.items()}
+    try:
+        dom = xml.dom.minidom.parse(INPUT_XML)
+    except Exception:
+        return values
+    for device in dom.getElementsByTagName("device"):
+        cat = device.getAttribute("category")
+        if cat not in values:
+            continue
+        for key in values[cat]:
+            nodes = device.getElementsByTagName(key)
+            if not nodes or not nodes[0].firstChild:
+                continue
+            text = nodes[0].firstChild.data.strip()
+            if key == "pointerSpeed":
+                try:
+                    values[cat][key] = max(-1.0, min(1.0, float(text)))
+                except ValueError:
+                    pass
+            else:
+                values[cat][key] = text.lower() == "yes"
+    return values
+
+
+def write_input(values):
+    os.makedirs(CONFIG, exist_ok=True)
+    lines = ["<libinput>"]
+    for cat in ("touchpad", "default"):
+        lines.append('  <device category="%s">' % cat)
+        for key, value in values[cat].items():
+            if isinstance(value, bool):
+                value = "yes" if value else "no"
+            else:
+                value = "%.2f" % value
+            lines.append("    <%s>%s</%s>" % (key, value, key))
+        lines.append("  </device>")
+    lines.append("</libinput>")
+    with open(INPUT_XML, "w", encoding="utf-8") as handle:
+        handle.write("<!-- Impostazioni Mikilinux: touchpad e mouse -->\n")
+        handle.write("\n".join(lines) + "\n")
+
+
+def labwc_uses_runtime_config():
+    """True when the running labwc was started with the merged folder, so a
+    reload picks the new input settings up."""
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open("/proc/%s/cmdline" % pid, "rb") as handle:
+                args = handle.read().split(b"\0")
+        except OSError:
+            continue
+        if args and os.path.basename(args[0]) == b"labwc":
+            return RUNTIME.encode() in args
+    return False
+
+
+def apply_input():
+    if shutil.which("mate-wayland-desktop-config"):
+        subprocess.call(["mate-wayland-desktop-config"], stdout=subprocess.DEVNULL)
+    if labwc_uses_runtime_config():
+        subprocess.call(["labwc", "--reconfigure"])
+        return True
+    return False
+
+
+# ------------------------------------------------------------------- UI ---
+
+def heading(text):
+    label = Gtk.Label(xalign=0)
+    label.set_markup("<b>%s</b>" % GLib.markup_escape_text(text))
+    return label
+
+
+def note(text):
+    label = Gtk.Label(label=text, xalign=0, wrap=True)
+    label.get_style_context().add_class("dim-label")
+    return label
+
+
+class Window(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Impostazioni Mikilinux")
+        self.set_default_size(640, 460)
+        self.set_icon_name("preferences-system")
+        self.pending = {}
+
+        stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        sidebar = Gtk.StackSidebar(stack=stack)
+        sidebar.set_size_request(170, -1)
+        box = Gtk.Box()
+        box.pack_start(sidebar, False, False, 0)
+        box.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
+        box.pack_start(stack, True, True, 0)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.pack_start(box, True, True, 0)
+        self.status = Gtk.Label(xalign=0, margin=8)
+        self.status.get_style_context().add_class("dim-label")
+        outer.pack_start(self.status, False, False, 0)
+        self.add(outer)
+
+        stack.add_titled(self._power_page(), "power", "Alimentazione")
+        stack.add_titled(self._input_page(), "input", "Touchpad e mouse")
+        stack.add_titled(self._panel_page(), "panel", "Pannello")
+
+    # helpers
+    def _later(self, name, func):
+        """Apply a short moment after the last change, not at every step of
+        a spin button or slider."""
+        old = self.pending.pop(name, None)
+        if old:
+            GLib.source_remove(old)
+
+        def run():
+            self.pending.pop(name, None)
+            func()
+            return False
+        self.pending[name] = GLib.timeout_add(500, run)
+
+    @staticmethod
+    def _page():
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=18)
+        return page
+
+    # Alimentazione
+    def _power_page(self):
+        page = self._page()
+        page.pack_start(heading("Quando il computer resta inattivo"), False, False, 0)
+        grid = Gtk.Grid(column_spacing=12, row_spacing=8)
+        self.idle = read_idle()
+        self.idle_spins = {}
+        for row, (key, label, _) in enumerate(IDLE_KEYS):
+            grid.attach(Gtk.Label(label=label, xalign=0), 0, row, 1, 1)
+            spin = Gtk.SpinButton.new_with_range(0, 480, 1)
+            spin.set_value(self.idle[key])
+            spin.connect("value-changed", self._idle_changed, key)
+            grid.attach(spin, 1, row, 1, 1)
+            grid.attach(Gtk.Label(label="minuti", xalign=0), 2, row, 1, 1)
+            self.idle_spins[key] = spin
+        page.pack_start(grid, False, False, 0)
+        page.pack_start(note("0 = mai. Prima di ogni sospensione lo schermo viene bloccato.\n"
+                             "La sospensione a batteria scatta solo quando il computer va a batteria."),
+                        False, False, 0)
+        if in_live_or_nested():
+            page.pack_start(note("Sessione live: qui il blocco e la sospensione sono spenti."), False, False, 0)
+        return page
+
+    def _idle_changed(self, spin, key):
+        self.idle[key] = spin.get_value_as_int()
+        self._later("idle", self._apply_idle)
+
+    def _apply_idle(self):
+        write_idle(self.idle)
+        if restart_idle():
+            self.status.set_text("Alimentazione: applicato.")
+        else:
+            self.status.set_text("Alimentazione: salvato, attivo dal prossimo accesso.")
+
+    # Touchpad e mouse
+    def _input_page(self):
+        page = self._page()
+        self.input = read_input()
+        tp, mouse = self.input["touchpad"], self.input["default"]
+
+        page.pack_start(heading("Touchpad"), False, False, 0)
+        for key, text in (("tap", "Tocco = clic"),
+                          ("naturalScroll", "Scorrimento naturale (come sul telefono)"),
+                          ("disableWhileTyping", "Disattiva il touchpad mentre scrivi")):
+            page.pack_start(self._switch(text, tp, key), False, False, 0)
+        page.pack_start(self._speed("Velocità del puntatore", tp), False, False, 0)
+
+        page.pack_start(Gtk.Separator(), False, False, 6)
+        page.pack_start(heading("Mouse"), False, False, 0)
+        page.pack_start(self._switch("Scorrimento naturale", mouse, "naturalScroll"), False, False, 0)
+        page.pack_start(self._speed("Velocità del puntatore", mouse), False, False, 0)
+        return page
+
+    def _switch(self, text, values, key):
+        row = Gtk.Box(spacing=12)
+        row.pack_start(Gtk.Label(label=text, xalign=0), True, True, 0)
+        switch = Gtk.Switch(active=values[key], valign=Gtk.Align.CENTER)
+        switch.connect("notify::active", lambda s, _p: self._input_changed(values, key, s.get_active()))
+        row.pack_end(switch, False, False, 0)
+        return row
+
+    def _speed(self, text, values):
+        row = Gtk.Box(spacing=12)
+        row.pack_start(Gtk.Label(label=text, xalign=0), False, False, 0)
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, -1.0, 1.0, 0.05)
+        scale.set_value(values["pointerSpeed"])
+        scale.set_draw_value(False)
+        scale.add_mark(0.0, Gtk.PositionType.BOTTOM, None)
+        scale.connect("value-changed", lambda s: self._input_changed(values, "pointerSpeed", s.get_value()))
+        row.pack_start(Gtk.Label(label="lento"), False, False, 0)
+        row.pack_start(scale, True, True, 0)
+        row.pack_start(Gtk.Label(label="veloce"), False, False, 0)
+        return row
+
+    def _input_changed(self, values, key, value):
+        values[key] = value
+        self._later("input", self._apply_input)
+
+    def _apply_input(self):
+        write_input(self.input)
+        if apply_input():
+            self.status.set_text("Touchpad e mouse: applicato.")
+        else:
+            self.status.set_text("Touchpad e mouse: salvato, attivo dal prossimo accesso.")
+
+    # Pannello
+    def _panel_page(self):
+        page = self._page()
+        page.pack_start(heading("Pannello"), False, False, 0)
+        page.pack_start(note("Ordina, aggiungi e posiziona gli elementi del pannello senza trascinarli."),
+                        False, False, 0)
+        button = Gtk.Button.new_with_label("Apri le impostazioni del pannello…")
+        button.set_halign(Gtk.Align.START)
+        button.connect("clicked", lambda *_: subprocess.Popen(["mikilinux-pannello"], start_new_session=True))
+        button.set_sensitive(bool(shutil.which("mikilinux-pannello")))
+        page.pack_start(button, False, False, 0)
+        return page
+
+    def do_delete_event(self, event):
+        # Changes still waiting for the short delay are applied now.
+        for name, source in list(self.pending.items()):
+            GLib.source_remove(source)
+            self.pending.pop(name)
+            (self._apply_idle if name == "idle" else self._apply_input)()
+        return False
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.mikilinux.Impostazioni",
+                         flags=Gio.ApplicationFlags.FLAGS_NONE)
+
+    def do_activate(self):
+        win = self.get_active_window() or Window(self)
+        win.show_all()
+        win.present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

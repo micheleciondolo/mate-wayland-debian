@@ -1,0 +1,10 @@
+#!/bin/sh
+# Idle sleep while plugged in (mate-wayland-desktop-idle). On battery the
+# battery timer of the same file decides, so this does nothing then.
+on_battery=$(gdbus call --system --dest org.freedesktop.UPower \
+    --object-path /org/freedesktop/UPower \
+    --method org.freedesktop.DBus.Properties.Get org.freedesktop.UPower OnBattery 2>/dev/null)
+case "$on_battery" in
+    *true*) exit 0 ;;
+esac
+exec systemctl suspend

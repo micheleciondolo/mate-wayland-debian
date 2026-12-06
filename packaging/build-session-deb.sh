@@ -11,6 +11,9 @@ trap 'rm -rf "$root"' EXIT
 
 install -Dm755 "$here/session/mate-wayland-desktop-session" "$root/usr/bin/mate-wayland-desktop-session"
 install -Dm755 "$here/session/mate-wayland-desktop-logout" "$root/usr/bin/mate-wayland-desktop-logout"
+install -Dm755 "$here/session/mate-wayland-desktop-idle" "$root/usr/bin/mate-wayland-desktop-idle"
+install -Dm755 "$here/session/mate-wayland-desktop-config" "$root/usr/bin/mate-wayland-desktop-config"
+install -Dm755 "$here/session/mate-wayland-desktop-idle-suspend-ac" "$root/usr/bin/mate-wayland-desktop-idle-suspend-ac"
 # Commands that stand in for X11-only ones, first in PATH in this session only.
 install -Dm755 "$here/session/bin/mate-screensaver-command" "$root/usr/lib/mate-wayland-desktop/bin/mate-screensaver-command"
 install -Dm644 "$here/wallpapers/mate-wayland-desktop.svg" "$root/usr/share/backgrounds/mate-wayland-desktop/mate-wayland-desktop.svg"

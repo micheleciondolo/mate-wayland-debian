@@ -1,10 +1,16 @@
 #!/bin/sh
 # Starts labwc with the mate-wayland-desktop configuration.
 # A per-user copy in ~/.config/mate-wayland-desktop takes priority over the system one.
+# Otherwise the system configuration is used together with the person's own
+# touchpad and mouse choices (input.xml), put together by
+# mate-wayland-desktop-config in a folder of their own.
 
 user_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mate-wayland-desktop"
 if [ -f "$user_dir/rc.xml" ]; then
     config_dir=$user_dir
+elif command -v mate-wayland-desktop-config >/dev/null; then
+    config_dir=$(mate-wayland-desktop-config)
+    [ -f "$config_dir/rc.xml" ] || config_dir=/etc/xdg/mate-wayland-desktop
 else
     config_dir=/etc/xdg/mate-wayland-desktop
 fi

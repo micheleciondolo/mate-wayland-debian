@@ -18,6 +18,9 @@ install -Dm755 "$here/mikilinux/mikilinux-launcher" "$root/usr/bin/mikilinux-lau
 # Panel settings without dragging (dragging on the panel jumps on Wayland).
 install -Dm755 "$here/mikilinux/mikilinux-pannello" "$root/usr/bin/mikilinux-pannello"
 install -Dm644 "$here/mikilinux/mikilinux-pannello.desktop" "$root/usr/share/applications/mikilinux-pannello.desktop"
+# Power (idle lock, screens off, sleep) and touchpad/mouse settings.
+install -Dm755 "$here/mikilinux/mikilinux-impostazioni" "$root/usr/bin/mikilinux-impostazioni"
+install -Dm644 "$here/mikilinux/mikilinux-impostazioni.desktop" "$root/usr/share/applications/mikilinux-impostazioni.desktop"
 # labwc reads themerc-override from its configuration folder, which for this
 # session is /etc/xdg/mate-wayland-desktop (or the user's own copy).
 install -Dm644 "$here/mikilinux/themerc-override" "$root/etc/xdg/mate-wayland-desktop/themerc-override"
@@ -35,7 +38,8 @@ Priority: optional
 Description: Mikilinux defaults for the MATE Wayland session
  Arc-Dark theme, Papirus-Dark icons, the fuzzel app launcher on the Super
  key in matching colours, Arc-Dark window title bars and a black mouse
- pointer, and "Pannello", a window to arrange the panel's items.
+ pointer, "Pannello", a window to arrange the panel's items, and
+ "Impostazioni Mikilinux" for power, touchpad and mouse.
 CONTROL
 cat > "$root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh

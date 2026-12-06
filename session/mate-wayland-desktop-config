@@ -1,0 +1,98 @@
+#!/usr/bin/python3
+"""Builds the labwc configuration folder the session runs with, and prints it.
+
+The session's configuration is /etc/xdg/mate-wayland-desktop, updated with
+the package. A person's own choices for the touchpad and mouse are kept in
+~/.config/mate-wayland-desktop/input.xml (a <libinput> section, written by
+"Impostazioni Mikilinux" or by hand). This puts the two together in
+$XDG_RUNTIME_DIR/mate-wayland-desktop/labwc: every system file linked as it
+is, and rc.xml copied with its <libinput> section replaced by the person's.
+So nobody needs a full copy of the configuration (which would stop every
+later change to it from reaching them), and new choices apply at once
+with "labwc --reconfigure".
+
+A full personal copy (~/.config/mate-wayland-desktop/rc.xml) still wins:
+the session uses that folder instead, as before.
+"""
+
+import os
+import re
+import sys
+import xml.dom.minidom
+
+SYSTEM = "/etc/xdg/mate-wayland-desktop"
+USER = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
+                    "mate-wayland-desktop")
+RUNTIME = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp/mate-wayland-desktop-%d" % os.getuid(),
+                       "mate-wayland-desktop", "labwc")
+LIBINPUT = re.compile(r"[ \t]*<libinput>.*?</libinput>[ \t]*\n?", re.S)
+
+
+def user_libinput():
+    """The person's <libinput> section, or None if absent or not valid XML."""
+    path = os.path.join(USER, "input.xml")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        xml.dom.minidom.parseString(text)
+    except (OSError, Exception):  # missing, unreadable or broken: ignore it
+        return None
+    match = LIBINPUT.search(text)
+    return match.group(0).strip() if match else None
+
+
+def build(system=SYSTEM, runtime=RUNTIME):
+    os.makedirs(runtime, exist_ok=True)
+    # Link every system file except rc.xml; drop links to files that went.
+    wanted = set(os.listdir(system))
+    for name in os.listdir(runtime):
+        path = os.path.join(runtime, name)
+        if name == "rc.xml":
+            continue
+        if name not in wanted or not os.path.islink(path):
+            if os.path.islink(path) or os.path.isfile(path):
+                os.unlink(path)
+    for name in wanted:
+        if name == "rc.xml":
+            continue
+        link = os.path.join(runtime, name)
+        target = os.path.join(system, name)
+        if os.path.islink(link) and os.readlink(link) == target:
+            continue
+        if os.path.lexists(link):
+            os.unlink(link)
+        os.symlink(target, link)
+
+    with open(os.path.join(system, "rc.xml"), encoding="utf-8") as handle:
+        rc = handle.read()
+    mine = user_libinput()
+    if mine is not None:
+        section = "  " + mine + "\n"
+        if LIBINPUT.search(rc):
+            rc = LIBINPUT.sub(lambda m: section, rc, count=1)
+        else:
+            rc = rc.replace("</labwc_config>", section + "</labwc_config>", 1)
+    try:
+        xml.dom.minidom.parseString(rc)
+    except Exception:
+        # Never hand labwc a broken file: fall back to the system one.
+        with open(os.path.join(system, "rc.xml"), encoding="utf-8") as handle:
+            rc = handle.read()
+    tmp = os.path.join(runtime, ".rc.xml.new")
+    with open(tmp, "w", encoding="utf-8") as handle:
+        handle.write(rc)
+    os.replace(tmp, os.path.join(runtime, "rc.xml"))
+    return runtime
+
+
+def main():
+    try:
+        print(build())
+    except OSError as err:
+        print("mate-wayland-desktop-config: %s" % err, file=sys.stderr)
+        print(SYSTEM)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

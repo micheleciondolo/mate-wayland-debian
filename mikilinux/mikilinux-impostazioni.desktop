@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Mikilinux Settings
+Name[it]=Impostazioni Mikilinux
+Comment=Power, touchpad and mouse, panel
+Comment[it]=Alimentazione, touchpad e mouse, pannello
+Exec=mikilinux-impostazioni
+Icon=preferences-system
+Terminal=false
+Categories=Settings;DesktopSettings;GTK;X-MATE-PersonalSettings;
+Keywords=power;touchpad;mouse;alimentazione;sospensione;blocco;scorrimento;
+OnlyShowIn=MATE;
+StartupNotify=true

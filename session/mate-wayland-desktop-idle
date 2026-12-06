@@ -1,0 +1,58 @@
+#!/bin/sh
+# What happens when the computer is left alone: lock, screens off, sleep.
+# Runs swayidle with the times in ~/.config/mate-wayland-desktop/idle.conf
+# (written by "Impostazioni Mikilinux", or by hand), minutes, 0 = never:
+#
+#   LOCK_MINUTES=10              lock the screen
+#   SCREEN_OFF_MINUTES=15        switch the screens off (any key wakes them)
+#   SUSPEND_BATTERY_MINUTES=0    sleep, when running on battery
+#   SUSPEND_AC_MINUTES=0         sleep, when plugged in
+#
+# Without the file: lock after 10 minutes, screens off after 15, never sleep
+# (a laptop shut on external screens is a desktop computer and must keep
+# running). The screen is always locked before the machine goes to sleep.
+#
+# To apply new times, stop the running swayidle and start this again:
+#   pkill -x swayidle; mate-wayland-desktop-idle &
+
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/mate-wayland-desktop/idle.conf"
+
+LOCK_MINUTES=10
+SCREEN_OFF_MINUTES=15
+SUSPEND_BATTERY_MINUTES=0
+SUSPEND_AC_MINUTES=0
+
+if [ -f "$conf" ]; then
+    # Only the four known names, only whole numbers.
+    while IFS='=' read -r key value; do
+        case "$value" in ''|*[!0-9]*) continue ;; esac
+        case "$key" in
+            LOCK_MINUTES) LOCK_MINUTES=$value ;;
+            SCREEN_OFF_MINUTES) SCREEN_OFF_MINUTES=$value ;;
+            SUSPEND_BATTERY_MINUTES) SUSPEND_BATTERY_MINUTES=$value ;;
+            SUSPEND_AC_MINUTES) SUSPEND_AC_MINUTES=$value ;;
+        esac
+    done < "$conf"
+fi
+
+set -- -w
+if [ "$LOCK_MINUTES" -gt 0 ]; then
+    set -- "$@" timeout $((LOCK_MINUTES * 60)) 'mate-wayland-desktop-lock'
+fi
+if [ "$SCREEN_OFF_MINUTES" -gt 0 ] && command -v wlopm >/dev/null; then
+    set -- "$@" timeout $((SCREEN_OFF_MINUTES * 60)) "wlopm --off '*'" resume "wlopm --on '*'"
+fi
+if [ "$SUSPEND_BATTERY_MINUTES" -gt 0 ]; then
+    # The power helper sleeps only when the machine is on battery.
+    set -- "$@" timeout $((SUSPEND_BATTERY_MINUTES * 60)) 'mate-wayland-desktop-power idle-suspend'
+fi
+if [ "$SUSPEND_AC_MINUTES" -gt 0 ]; then
+    set -- "$@" timeout $((SUSPEND_AC_MINUTES * 60)) 'mate-wayland-desktop-idle-suspend-ac'
+fi
+set -- "$@" before-sleep 'mate-wayland-desktop-lock'
+
+if [ -n "${MATE_WAYLAND_DESKTOP_IDLE_DRY_RUN:-}" ]; then
+    printf '%s\n' "$@"
+    exit 0
+fi
+exec swayidle "$@"
