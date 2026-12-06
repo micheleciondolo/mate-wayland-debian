@@ -169,4 +169,13 @@
     </keybind>
   </keyboard>
 
+  <!-- Touchpad: tap to click, natural (phone-like) scrolling, and the
+       touchpad paused while typing. The mouse wheel is left as it is. -->
+  <libinput>
+    <device category="touchpad">
+      <tap>yes</tap>
+      <naturalScroll>yes</naturalScroll>
+      <disableWhileTyping>yes</disableWhileTyping>
+    </device>
+  </libinput>
 </labwc_config>
