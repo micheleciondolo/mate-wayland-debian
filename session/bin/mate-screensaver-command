@@ -1,0 +1,21 @@
+#!/bin/sh
+# Stand-in for mate-screensaver-command in the Wayland session. MATE's panel
+# (menu "Lock Screen", lock button) runs "mate-screensaver-command --lock",
+# but mate-screensaver is an X11 program and does not run here, so the
+# command did nothing. The session puts this file's folder first in PATH,
+# so locking goes to the session's own lock screen instead. The normal MATE
+# (X11) session is not affected.
+for arg in "$@"; do
+    case "$arg" in
+        -l|--lock|-a|--activate)
+            exec mate-wayland-desktop-lock ;;
+        -q|--query)
+            if ps -u "$(id -u)" -o comm= | grep -qx gtklock; then
+                echo "The screensaver is active"
+            else
+                echo "The screensaver is inactive"
+            fi
+            exit 0 ;;
+    esac
+done
+exit 0

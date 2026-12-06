@@ -11,6 +11,8 @@ trap 'rm -rf "$root"' EXIT
 
 install -Dm755 "$here/session/mate-wayland-desktop-session" "$root/usr/bin/mate-wayland-desktop-session"
 install -Dm755 "$here/session/mate-wayland-desktop-logout" "$root/usr/bin/mate-wayland-desktop-logout"
+# Commands that stand in for X11-only ones, first in PATH in this session only.
+install -Dm755 "$here/session/bin/mate-screensaver-command" "$root/usr/lib/mate-wayland-desktop/bin/mate-screensaver-command"
 install -Dm644 "$here/wallpapers/mate-wayland-desktop.svg" "$root/usr/share/backgrounds/mate-wayland-desktop/mate-wayland-desktop.svg"
 install -Dm644 "$here/wallpapers/mate-wayland-desktop.xml" "$root/usr/share/mate-background-properties/mate-wayland-desktop.xml"
 install -Dm644 "$here/session/lightdm-gtk-greeter.conf" "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/50-mate-wayland-desktop.conf"

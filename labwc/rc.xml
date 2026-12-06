@@ -59,6 +59,9 @@
     <keybind key="C-A-l">
       <action name="Execute" command="mate-wayland-desktop-lock"/>
     </keybind>
+    <keybind key="W-l">
+      <action name="Execute" command="mate-wayland-desktop-lock"/>
+    </keybind>
 
     <!-- Workspaces -->
     <keybind key="C-A-Left">
