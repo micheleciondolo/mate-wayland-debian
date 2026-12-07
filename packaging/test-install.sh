@@ -60,7 +60,7 @@ in_root "$root" dpkg-query -W labwc $packages
 # Every package of the repository must now be ours: one left at Debian's
 # version (as mate-control-center once was) keeps the X11 behaviour.
 for p in $packages; do
-    in_root "$root" dpkg-query -W -f='${Version}\n' "$p" | grep -q -e mwd -e '+gh' ||
+    in_root "$root" dpkg-query -W -f='${Version}\n' "$p" | grep -q -e mwd -e '+git' ||
         die "$p is still Debian's, not the Wayland build."
 done
 [ -f "$root/usr/share/wayland-sessions/mate-wayland-desktop.desktop" ] ||

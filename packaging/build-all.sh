@@ -59,10 +59,14 @@ mount --bind "$top" "$builder/src"
 in_root "$builder" apt-get update
 
 mkdir -p "$here/build"
-# MWD_BUILD (set by the GitHub Action to its run number) makes every rebuild
-# a new version, so apt on installed systems picks up packages rebuilt
-# against a newer Debian even when the MATE version is unchanged.
-revision=$(cat "$here/revision")${MWD_BUILD:++gh$MWD_BUILD}
+# With MWD_GIT_VERSIONS=1 (set by the GitHub Action) each package's version
+# ends in +git<N>, N being the number of commits that touched that package's
+# own files. A package nobody changed keeps its version, so apt on installed
+# systems does not download it again after every build.
+changes() {
+    [ "${MWD_GIT_VERSIONS:-}" = 1 ] || return 0
+    git -C "$top" -c safe.directory='*' rev-list --count HEAD -- "$@"
+}
 if [ "$fresh" -eq 1 ]; then
     find "$here/build" -mindepth 1 -maxdepth 1 ! -name '*.tar.xz' -exec rm -rf {} +
 fi
@@ -74,6 +78,8 @@ grep -v '^#' "$packages_conf" | grep -v '^$' | while read -r name version; do
     tag=0mwd
     [ -f "$here/$name/ubuntu-source" ] && tag=99mwd
     [ "$distro" = debian ] && tag=99mwd
+    MWD_BUILD=$(changes "packaging/$name" packaging/build-package.sh packaging/revision)
+    revision=$(cat "$here/revision")${MWD_BUILD:++git$MWD_BUILD}
     want="$name $version-$tag$revision $(cat "$here/$name"/adjust.sh "$here/$name"/patches/*.patch 2>/dev/null | sha256sum | cut -c1-16)"
     stamp="$here/build/$name.built"
     if [ "$(head -n 1 "$stamp" 2>/dev/null)" = "$want" ]; then
@@ -97,10 +103,16 @@ grep -v '^#' "$packages_conf" | grep -v '^$' | while read -r name version; do
     in_root "$builder" sh -c "apt-get -y install $debs" </dev/null
 done
 
-in_root "$builder" /src/packaging/build-session-deb.sh "0.1${MWD_BUILD:++gh$MWD_BUILD}" </dev/null
+# The session package is everything in the repository except the MATE
+# components above, Mikilinux's own files and the documentation.
+n=$(changes . ':(exclude)packaging/*/' ':(exclude)packaging/build-package.sh' \
+    ':(exclude)packaging/build-mikilinux-deb.sh' ':(exclude)mikilinux' \
+    ':(exclude)artwork/mikilinux' ':(exclude).github' ':(exclude)*.md')
+in_root "$builder" /src/packaging/build-session-deb.sh "0.1${n:++git$n}" </dev/null
 # Mikilinux's own defaults (theme, icons, launcher), Debian build only.
 if [ "$distro" = debian ]; then
-    in_root "$builder" /src/packaging/build-mikilinux-deb.sh "0.1${MWD_BUILD:++gh$MWD_BUILD}" </dev/null
+    n=$(changes mikilinux packaging/build-mikilinux-deb.sh)
+    in_root "$builder" /src/packaging/build-mikilinux-deb.sh "0.1${n:++git$n}" </dev/null
 fi
 
 # The results belong to the person who ran sudo, not to root.

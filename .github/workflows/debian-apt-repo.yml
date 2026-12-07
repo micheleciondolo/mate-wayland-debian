@@ -9,8 +9,6 @@ name: Debian APT repository
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 3 * * 1'   # every Monday: rebuild against the latest forky
   push:
     branches: [main]
     paths-ignore: ['**.md', 'artwork/**', '.github/ISSUE_TEMPLATE/**']
@@ -33,6 +31,8 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the package versions count commits
 
       - name: Install build tools
         run: |
@@ -40,7 +40,7 @@ jobs:
           sudo apt-get install -y debootstrap debian-archive-keyring apt-utils gnupg xz-utils
 
       - name: Build the packages (Debian ${{ env.SUITE }})
-        run: sudo env DISTRO=debian SUITE="$SUITE" MWD_BUILD="${{ github.run_number }}" ./packaging/build-all.sh
+        run: sudo env DISTRO=debian SUITE="$SUITE" MWD_GIT_VERSIONS=1 ./packaging/build-all.sh
 
       - name: Import the signing key
         env:

@@ -14,7 +14,7 @@ name=$1
 version=$2
 here=$(cd "$(dirname "$0")" && pwd)
 build="$here/build"
-revision=$(cat "$here/revision")${MWD_BUILD:++gh$MWD_BUILD}
+revision=$(cat "$here/revision")${MWD_BUILD:++git$MWD_BUILD}
 tarball="$name-$version.tar.xz"
 url="https://github.com/mate-desktop/$name/releases/download/v$version/$tarball"
 
