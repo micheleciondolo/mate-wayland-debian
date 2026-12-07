@@ -20,7 +20,10 @@ osd() {  # icon, title, level (0-100, or empty for no bar)
 
 volume_osd() {
     state=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null) || exit 0
-    level=$(printf '%s\n' "$state" | awk '{printf "%d", $2 * 100 + 0.5}')
+    # wpctl writes "Volume: 0.45" with a decimal point; awk reads numbers by
+    # the locale, and with a decimal comma (Italian and many others) 0.45
+    # became 0, so the notification always said "Volume: 0%".
+    level=$(printf '%s\n' "$state" | LC_ALL=C awk '{printf "%d", $2 * 100 + 0.5}')
     case $state in
         *MUTED*) osd audio-volume-muted-symbolic "Volume: muted" "$level" ;;
         *)
