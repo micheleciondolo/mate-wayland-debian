@@ -8,6 +8,8 @@
 
   <theme>
     <cornerRadius>4</cornerRadius>
+    <!-- A soft shadow around windows, so dark windows stand apart -->
+    <dropShadows>yes</dropShadows>
     <font place="ActiveWindow" name="Noto Sans" size="10" weight="bold"/>
     <font place="InactiveWindow" name="Noto Sans" size="10"/>
     <!-- GNOME 2 button order: icon on the left, min/max/close on the right -->
