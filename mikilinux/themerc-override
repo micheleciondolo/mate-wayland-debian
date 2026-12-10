@@ -6,8 +6,8 @@ window.inactive.label.text.color: #7c818c
 # Borders lighter than the title bar, so a dark window stands out from a
 # dark window or background behind it; the focused one a little more.
 border.width: 1
-window.active.border.color: #5c6375
-window.inactive.border.color: #444a58
+window.active.border.color: #4b5162
+window.inactive.border.color: #3b404d
 # Shadows (turned on in rc.xml) separate windows that overlap.
 window.active.shadow.size: 40
 window.active.shadow.color: #00000090
