@@ -1,0 +1,9 @@
+/* Mikilinux: the focused window in the panel's window list.
+   On Wayland mate-panel marks it only by giving its button a relief (the
+   others are flat), which Arc-Dark draws almost in the panel's colour. */
+#tasklist-button:not(.flat) {
+    background-image: none;
+    background-color: rgba(82, 148, 226, 0.25);
+    box-shadow: inset 0 -2px #5294e2;
+    border-color: transparent;
+}

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Makes the user's GTK 3 style sheet import Mikilinux's panel styling.
+# GTK 3 has no system-wide style sheet besides the theme, so the import goes
+# at the top of ~/.config/gtk-3.0/gtk.css (an @import must come first). The
+# user's own rules in that file are kept.
+css="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/gtk.css"
+line='@import url("file:///usr/share/mikilinux/panel.css");'
+[ -f /usr/share/mikilinux/panel.css ] || exit 0
+mkdir -p "$(dirname "$css")"
+if [ -f "$css" ] && grep -qF "$line" "$css"; then
+    exit 0
+fi
+tmp="$css.mikilinux.$$"
+{ echo "$line"; [ -f "$css" ] && cat "$css"; } > "$tmp" && mv "$tmp" "$css"

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Mikilinux panel style
+Exec=/usr/libexec/mikilinux/mikilinux-gtk-css
+NoDisplay=true
+X-MATE-Autostart-Phase=Initialization
