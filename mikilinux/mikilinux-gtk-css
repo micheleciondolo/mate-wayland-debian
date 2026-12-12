@@ -11,4 +11,7 @@ if [ -f "$css" ] && grep -qF "$line" "$css"; then
     exit 0
 fi
 tmp="$css.mikilinux.$$"
-{ echo "$line"; [ -f "$css" ] && cat "$css"; } > "$tmp" && mv "$tmp" "$css"
+{
+    echo "$line"
+    if [ -f "$css" ]; then cat "$css"; fi
+} > "$tmp" && mv "$tmp" "$css"
