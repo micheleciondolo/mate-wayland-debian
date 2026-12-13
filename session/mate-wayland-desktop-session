@@ -63,10 +63,25 @@ case "$cursor_size" in
        gsettings set org.gnome.desktop.interface cursor-size "$cursor_size" 2>/dev/null || true ;;
 esac
 
+# The desktop portals are background services that outlive the session
+# (Debian keeps the user's systemd instance and D-Bus session running after
+# a logout). Left running, they still point at the old display; at the next
+# login they fail to start their GTK part, and D-Bus then waits about two
+# minutes on that failed start, holding up every GTK program meanwhile.
+# Stop them before the session starts and after it ends; D-Bus starts them
+# again, for the new session, when a program first asks.
+stop_portals() {
+    systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-gtk.service \
+        xdg-desktop-portal-wlr.service >/dev/null 2>&1
+    systemctl --user reset-failed xdg-desktop-portal-gtk.service >/dev/null 2>&1
+}
+stop_portals
+
 # Normal start, using the graphics card.
 started=$(date +%s)
 labwc -C "$config_dir" >"$log_dir/labwc.log" 2>&1
 status=$?
+stop_portals
 
 # If labwc failed straight away, the graphics driver has no usable 3D
 # acceleration (common in virtual machines without 3D enabled). Start again
