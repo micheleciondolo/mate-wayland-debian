@@ -10,6 +10,18 @@ start() {
     "$@" >"$log/$name.log" 2>&1 &
 }
 
+# Background services outlive a logout (Debian keeps the user's systemd
+# instance and D-Bus session running), so after logging out and back in the
+# desktop portals still point at the old, gone display: GTK programs then
+# wait for them (25 s timeouts) before their window appears. Give the
+# services this session's display, and stop the old portals; D-Bus starts
+# them again, for this session, the first time a program asks.
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY \
+    XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP \
+    XCURSOR_THEME XCURSOR_SIZE >"$log/environment.log" 2>&1
+systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-gtk.service \
+    xdg-desktop-portal-wlr.service >>"$log/environment.log" 2>&1
+
 multiarch=$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo x86_64-linux-gnu)
 
 # Screen scale and layout: the saved layout for the connected screens, or
