@@ -90,18 +90,6 @@ package sets my own taste, kept apart from upstream's files:
 It is the first piece of **Mikilinux MATE**, a Debian-based distribution
 built on this work.
 
-### Mikilinux MATE ISO (experimental)
-
-A live/install ISO (Debian forky, MATE on Wayland, LibreWolf, Calamares
-installer) is built by the **Mikilinux ISO** workflow. Download it from the
-latest successful run, under *Artifacts* (you need to be signed in to
-GitHub; each build is kept for 90 days):
-
-**[Mikilinux ISO builds →](https://github.com/micheleciondolo/mate-wayland-debian/actions/workflows/mikilinux-iso.yml)**
-
-It is untested on real hardware yet. Live user: `mikilinux`, password:
-`live`. What goes into it: [MIKILINUX-ISO.md](../MIKILINUX-ISO.md).
-
 ## Ideas
 
 - **Sharp 1.25 scaling.** MATE is GTK 3, which cannot draw at fractional
@@ -117,11 +105,6 @@ forky. Non è una nuova distro: è un repository APT che si aggiunge alla
 Debian MATE normale e porta MATE 1.29 su Wayland (labwc), con la sessione
 del progetto originale. È sperimentale: compila e si installa, ma va ancora
 provato bene su un desktop vero.
-
-C'è anche una ISO sperimentale, **Mikilinux MATE**: si scarica dall'ultima
-build riuscita del workflow
-[Mikilinux ISO](https://github.com/micheleciondolo/mate-wayland-debian/actions/workflows/mikilinux-iso.yml),
-alla voce *Artifacts* (serve essere loggati su GitHub).
 
 ## Credits and licence
 
