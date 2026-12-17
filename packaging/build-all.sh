@@ -16,9 +16,16 @@ top=$(dirname "$here")
 if [ "${DISTRO:-ubuntu}" = debian ]; then
     suite=${SUITE:-forky}
     mirror=${MIRROR:-http://deb.debian.org/debian}
-    # Debian carries its own labwc (newer than Ubuntu's), so the list
-    # without it.
-    packages_conf=${PACKAGES_CONF:-$here/packages-debian.conf}
+    # The same MATE versions as upstream's packages.conf, so a new MATE
+    # release there (brought in by the weekly upstream sync) is built for
+    # Debian too. Without labwc: Debian ships a newer one than the one
+    # Ubuntu's build patches, and the session uses it.
+    if [ -z "${PACKAGES_CONF:-}" ]; then
+        packages_conf=$(mktemp)
+        grep -v '^labwc[[:space:]]' "$here/packages.conf" > "$packages_conf"
+    else
+        packages_conf=$PACKAGES_CONF
+    fi
 else
     suite=${SUITE:-resolute}
     mirror=${MIRROR:-http://archive.ubuntu.com/ubuntu}

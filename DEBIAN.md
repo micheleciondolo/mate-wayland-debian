@@ -25,7 +25,7 @@ repository are pinned.
 | Change | Where |
 |---|---|
 | The build systems can be Debian as well as Ubuntu: `DISTRO=debian SUITE=forky` picks Debian's mirror, archive key, components and security suite; Debian suites are bootstrapped with debootstrap's `sid` script so older hosts work | `lib/ubuntu-root.sh`, `packaging/build-all.sh` |
-| Debian package list without labwc: forky's own labwc is newer than the one the Ubuntu build patches | `packaging/packages-debian.conf` |
+| Debian builds the MATE versions of upstream's `packaging/packages.conf` (so a new MATE release there reaches Debian too), without labwc: forky's own labwc is newer than the one the Ubuntu build patches | `packaging/build-all.sh` |
 | Rebuilt packages always get the `-99mwd` revision on Debian, so they sort above Debian's own revision of the same upstream version | `packaging/build-package.sh`, `packaging/build-all.sh` |
 | The mate-panel and mate-media builds stop with a clear message if the Wayland configure options could not be added | `packaging/*/adjust.sh` |
 | Weekly merge of the upstream project, followed by a build when it brought changes; stops without pushing on a conflict | `.github/workflows/sync-upstream.yml` |
