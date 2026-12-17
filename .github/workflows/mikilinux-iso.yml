@@ -56,7 +56,7 @@ jobs:
             ${{ steps.iso.outputs.path }}
             ${{ steps.iso.outputs.path }}.sha256
           compression-level: 0
-          retention-days: 30
+          retention-days: 90
 
       - name: Publish as a release (if under 2 GiB)
         if: ${{ fromJSON(steps.iso.outputs.size) < 2147483648 }}
