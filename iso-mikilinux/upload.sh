@@ -20,8 +20,12 @@ ftp() {
              open --env-password -u \"$FTP_USER\" \"$FTP_HOST\"; $1"
 }
 
+# The ISO goes up under a temporary name and replaces any file of the same
+# name (a second build on the same day) only once it is complete.
 ftp "mkdir -p -f \"$dir\"; cd \"$dir\";
-     put -c \"$iso\" -o \"$name\";
+     put \"$iso\" -o \"$name.part\";
+     rm -f \"$name\";
+     mv \"$name.part\" \"$name\";
      put \"$iso.sha256\" -o \"$name.sha256\";
      put \"${iso%.iso}.packages\" -o \"$name.packages\";
      put \"$page/logo.png\" -o logo.png;
