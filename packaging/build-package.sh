@@ -84,5 +84,10 @@ for p in "$here/$name"/patches/*.patch; do
     patch -p1 < "$p"
 done
 
+# The complete source these packages are built from (upstream code, Debian
+# packaging, our changes), published next to them: the GPL asks for it.
+srcname="${name}_$version-$tag$revision.source.tar.xz"
+(cd .. && tar --exclude-vcs -cJf "$build/$srcname" "$name-$version")
+
 DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -uc -us
 echo "Packages are in $build"

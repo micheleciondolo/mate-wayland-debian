@@ -53,4 +53,8 @@ iso=$(ls -1 ./*.iso 2>/dev/null | head -1)
 [ -n "$iso" ] || { echo "live-build made no ISO." >&2; exit 1; }
 name="mikilinux-mate-$(date +%Y%m%d)-amd64.iso"
 mv "$iso" "$out/$name"
-ls -l "$out/$name"
+# The exact list of packages (and versions) in the image.
+pkgs=$(ls -1 ./*.packages 2>/dev/null | head -1)
+[ -n "$pkgs" ] && cp "$pkgs" "$out/${name%.iso}.packages"
+(cd "$out" && sha256sum "$name" > "$name.sha256")
+ls -l "$out"

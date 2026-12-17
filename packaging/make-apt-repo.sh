@@ -46,6 +46,26 @@ done
 [ "$found" -gt 0 ] || { echo "No .deb files in $build" >&2; exit 1; }
 echo "$found packages"
 
+# The source the rebuilt MATE packages are made from (one archive per
+# component: upstream code, Debian packaging and our changes). The session
+# and mikilinux-settings are this Git repository itself.
+mkdir -p "$out/sources"
+for src in "$build"/*.source.tar.xz; do
+    [ -f "$src" ] && cp "$src" "$out/sources/"
+done
+# GitHub Pages lists no folders, so the folder gets its own page.
+{
+    echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sources</title></head><body>'
+    echo '<h1>Source code of the rebuilt MATE packages</h1>'
+    echo '<p>The session and Mikilinux packages are built from <a href="https://github.com/micheleciondolo/mate-wayland-debian">the Git repository</a>.</p><ul>'
+    for f in "$out"/sources/*.source.tar.xz; do
+        [ -f "$f" ] || continue
+        n=$(basename "$f")
+        echo "<li><a href=\"$n\">$n</a></li>"
+    done
+    echo '</ul></body></html>'
+} > "$out/sources/index.html"
+
 cd "$out"
 
 # Every runtime package of the repository (not -dev/-doc). setup.sh installs

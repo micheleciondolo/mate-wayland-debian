@@ -2,15 +2,18 @@
 # live-build, in a privileged Debian forky container. Started by hand:
 # Actions > "Mikilinux ISO" > Run workflow.
 #
-# The ISO is kept as a workflow artifact (download from the run's page),
-# and published as a GitHub Release when it fits a release file (2 GiB).
+# The ISO is uploaded to the website (mikilinux.it) over FTP with its
+# download page, when the FTP secrets are set: MIKILINUX_FTP_HOST,
+# MIKILINUX_FTP_USER, MIKILINUX_FTP_PASSWORD (and optionally the repository
+# variable MIKILINUX_FTP_DIR, the folder on the server). It is also kept for
+# a week as a workflow artifact.
 name: Mikilinux ISO
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: mikilinux-iso
@@ -41,31 +44,28 @@ jobs:
         id: iso
         run: |
           iso=$(ls iso-mikilinux/out/*.iso)
-          size=$(stat -c %s "$iso")
           echo "path=$iso" >> "$GITHUB_OUTPUT"
           echo "name=$(basename "$iso")" >> "$GITHUB_OUTPUT"
-          echo "size=$size" >> "$GITHUB_OUTPUT"
-          sha256sum "$iso" | sudo tee "$iso.sha256"
-          ls -lh "$iso"
+          ls -lh iso-mikilinux/out/
 
       - name: Keep the ISO as an artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.iso.outputs.name }}
-          path: |
-            ${{ steps.iso.outputs.path }}
-            ${{ steps.iso.outputs.path }}.sha256
+          path: iso-mikilinux/out/
           compression-level: 0
-          retention-days: 90
+          retention-days: 7
 
-      - name: Publish as a release (if under 2 GiB)
-        if: ${{ fromJSON(steps.iso.outputs.size) < 2147483648 }}
+      - name: Publish on the website
         env:
-          GH_TOKEN: ${{ github.token }}
+          FTP_HOST: ${{ secrets.MIKILINUX_FTP_HOST }}
+          FTP_USER: ${{ secrets.MIKILINUX_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.MIKILINUX_FTP_PASSWORD }}
+          FTP_DIR: ${{ vars.MIKILINUX_FTP_DIR }}
         run: |
-          tag="iso-$(date +%Y%m%d)-${{ github.run_number }}"
-          gh release create "$tag" \
-            "${{ steps.iso.outputs.path }}" "${{ steps.iso.outputs.path }}.sha256" \
-            --title "Mikilinux MATE $(date +%Y-%m-%d)" \
-            --notes "Live/install ISO of Mikilinux MATE (Debian forky, MATE on Wayland). Write it to a USB stick, boot it, and use \"Installa Mikilinux\" on the desktop. Live user: mikilinux, password: live." \
-            --prerelease
+          if [ -z "$FTP_HOST" ]; then
+              echo "No FTP secrets: the ISO is only kept as an artifact."
+              exit 0
+          fi
+          sudo apt-get install -y lftp >/dev/null
+          iso-mikilinux/upload.sh "${{ steps.iso.outputs.path }}"
