@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Installa Mikilinux
+Name[en]=Install Mikilinux
+Comment=Installa questo sistema sul disco del computer
+Exec=mikilinux-install
+Icon=system-software-install
+Terminal=false
+Categories=System;

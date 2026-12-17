@@ -8,3 +8,5 @@ iso/cache/
 iso/build.log
 iso/.build-progress
 release/
+iso-mikilinux/work/
+iso-mikilinux/out/

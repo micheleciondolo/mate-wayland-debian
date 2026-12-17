@@ -1,6 +1,7 @@
 # Mikilinux MATE ISO: decisions so far
 
-Not built yet. This records what the ISO should contain, taken from the
+Built by `iso-mikilinux/build.sh` (workflow "Mikilinux ISO", started by
+hand). This records what the ISO contains, taken from the
 `apt-mark showmanual` list of Michele's installed system (December 2026).
 
 ## How it would be built

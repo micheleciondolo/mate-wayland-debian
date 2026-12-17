@@ -1,0 +1,26 @@
+# The desktop. task-mate-desktop is Debian's MATE; the MATE packages this
+# repository rebuilds for Wayland replace Debian's through the pin, and the
+# rest of the repository's packages come from repository.list.chroot,
+# written by build.sh from the repository's own list.
+task-mate-desktop
+mate-wayland-desktop
+mikilinux-settings
+lightdm
+slick-greeter
+network-manager
+network-manager-applet
+blueman
+bluez
+pavucontrol
+gammastep
+power-profiles-daemon
+breeze-cursor-theme
+xdg-desktop-portal-gtk
+xdg-desktop-portal-wlr
+caja-open-terminal
+mate-dock-applet
+gparted
+gnome-disk-utility
+x11-xserver-utils
+plymouth
+plymouth-themes

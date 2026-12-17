@@ -1,0 +1,25 @@
+---
+componentName: mikilinux
+welcomeStyleCalamares: false
+windowExpanding: normal
+windowSize: 900px,600px
+strings:
+    productName:         Mikilinux MATE
+    shortProductName:    Mikilinux
+    version:             forky
+    shortVersion:        forky
+    versionedName:       Mikilinux MATE (Debian forky)
+    shortVersionedName:  Mikilinux MATE
+    bootloaderEntryName: Mikilinux
+    productUrl:          https://github.com/micheleciondolo/mate-wayland-debian
+    supportUrl:          https://github.com/micheleciondolo/mate-wayland-debian/issues
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "logo.png"
+slideshow:               "show.qml"
+slideshowAPI:            1
+style:
+   SidebarBackground:    "#2f343f"
+   SidebarText:          "#d3dae3"
+   SidebarTextCurrent:   "#8ac445"

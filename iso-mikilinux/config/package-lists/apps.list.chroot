@@ -1,0 +1,16 @@
+# Applications and tools. LibreWolf, the browser, is installed by a hook
+# from its own repository (extrepo); Firefox is removed there.
+curl
+wget
+nano
+inxi
+tree
+iw
+flatpak
+extrepo
+vlc
+thunderbird
+thunderbird-l10n-it
+transmission-gtk
+amd64-microcode
+intel-microcode

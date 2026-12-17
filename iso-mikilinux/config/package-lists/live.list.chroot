@@ -1,0 +1,20 @@
+# The live system and the installer. The installer removes the live-only
+# packages from the installed system.
+live-boot
+live-config
+live-config-systemd
+calamares
+qt6-wayland
+libxcb-cursor0
+sudo
+# Boot loader for the installed system: UEFI (with Secure Boot) and BIOS.
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
+grub-pc-bin
+efibootmgr
+# Disks the installer can create.
+cryptsetup
+btrfs-progs
+xfsprogs
+dosfstools

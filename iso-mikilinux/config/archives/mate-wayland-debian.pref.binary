@@ -1,0 +1,3 @@
+Package: *
+Pin: release o=mate-wayland-debian
+Pin-Priority: 1001
