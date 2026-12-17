@@ -11,9 +11,15 @@ name: Mikilinux ISO
 
 on:
   workflow_dispatch:
+    inputs:
+      from_run:
+        description: "Only publish the ISO of an earlier run (its run ID), without building"
+        required: false
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: mikilinux-iso
@@ -27,6 +33,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Free disk space
+        if: ${{ inputs.from_run == '' }}
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache \
             /usr/local/share/boost /usr/share/swift /usr/local/.ghcup
@@ -34,11 +41,21 @@ jobs:
           df -h /
 
       - name: Build the ISO
+        if: ${{ inputs.from_run == '' }}
         run: |
           sudo docker run --rm --privileged \
             -v "$PWD":/src -w /src \
             debian:forky \
             sh -c 'iso-mikilinux/build.sh'
+
+      - name: Take the ISO of the earlier run
+        if: ${{ inputs.from_run != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.from_run }}
+          github-token: ${{ github.token }}
+          path: iso-mikilinux/out
+          merge-multiple: true
 
       - name: ISO details
         id: iso
@@ -49,6 +66,7 @@ jobs:
           ls -lh iso-mikilinux/out/
 
       - name: Keep the ISO as an artifact
+        if: ${{ inputs.from_run == '' }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.iso.outputs.name }}
