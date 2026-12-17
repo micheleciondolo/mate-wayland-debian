@@ -62,20 +62,16 @@ balenaEtcher o Ventoy), avvia il computer dalla chiavetta e scegli
 "Installa Mikilinux" sul desktop.</p>
 
 <h2>Codice sorgente</h2>
-<p>Mikilinux MATE è fatta di software libero. Il codice sorgente:</p>
+<p>Mikilinux MATE è fatta di software libero. Il codice sorgente di ogni
+pacchetto che contiene è qui:</p>
 <ul>
+  <li>tutti i pacchetti Debian dell'ISO, nelle versioni elencate in
+      <a href="$name.packages">$name.packages</a>: <a href="sources/">sources/</a></li>
+  <li>pacchetti MATE ricompilati per Wayland: <a href="$pages/sources/">$pages/sources/</a></li>
   <li>sessione MATE Wayland, impostazioni Mikilinux, configurazione di questa ISO:
       <a href="$repo">$repo</a></li>
-  <li>pacchetti MATE ricompilati per Wayland: <a href="$pages/sources/">$pages/sources/</a></li>
-  <li>tutti gli altri pacchetti vengono da Debian, nelle versioni elencate in
-      <a href="$name.packages">$name.packages</a>: i sorgenti sono su
-      <a href="https://sources.debian.org/">sources.debian.org</a> e, per ogni versione,
-      su <a href="https://snapshot.debian.org/">snapshot.debian.org</a>.</li>
+  <li>LibreWolf: <a href="https://codeberg.org/librewolf">codeberg.org/librewolf</a></li>
 </ul>
-<p class="small">Offerta scritta: per tre anni dalla pubblicazione di questa ISO
-fornisco, su richiesta, il codice sorgente completo di qualsiasi pacchetto che
-contiene, al solo costo della copia. Basta chiederlo aprendo una segnalazione su
-<a href="$repo/issues">$repo/issues</a>.</p>
 
 <p class="small">Mikilinux non è un prodotto ufficiale di Debian. Debian è un marchio
 registrato di Software in the Public Interest, Inc.</p>

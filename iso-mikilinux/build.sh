@@ -58,3 +58,11 @@ pkgs=$(ls -1 ./*.packages 2>/dev/null | head -1)
 [ -n "$pkgs" ] && cp "$pkgs" "$out/${name%.iso}.packages"
 (cd "$out" && sha256sum "$name" > "$name.sha256")
 ls -l "$out"
+
+# The source of every package in the image: the exact source packages and
+# versions installed in it, downloaded from Debian (Debian keeps every
+# version on snapshot.debian.org too). Packages that do not come from Debian
+# (this repository's, LibreWolf) are listed in NOT-FROM-DEBIAN.txt with where
+# their source is. One folder per source package, so a later upload only
+# sends what changed.
+"$here/get-sources.sh" "$work/chroot" "$here/out-source"

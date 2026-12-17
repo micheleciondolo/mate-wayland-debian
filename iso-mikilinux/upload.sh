@@ -27,6 +27,16 @@ ftp "mkdir -p -f \"$dir\"; cd \"$dir\";
      put \"$page/logo.png\" -o logo.png;
      put \"$page/index.html\" -o index.html"
 
+# The source of every package in the image, when this run built it (it is
+# not kept in the workflow's artifact). Only new or changed files are sent;
+# nothing is deleted, so the sources of the previous ISO stay too.
+srcdir="$here/out-source"
+if [ -d "$srcdir" ] && [ -n "$(ls -A "$srcdir")" ]; then
+    ftp "mkdir -p -f \"$dir/sources\"; cd \"$dir/sources\";
+         mirror -R --only-newer --parallel=4 --no-perms \"$srcdir\" ."
+    echo "Sources uploaded"
+fi
+
 # Older ISOs: all but the two newest go (their checksum and list with them).
 old=$(ftp "cd \"$dir\"; cls -1 mikilinux-mate-*-amd64.iso" | sort -r | tail -n +3)
 for f in $old; do
