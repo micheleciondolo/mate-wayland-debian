@@ -107,11 +107,12 @@ done
 # components above, Mikilinux's own files and the documentation.
 n=$(changes . ':(exclude)packaging/*/' ':(exclude)packaging/build-package.sh' \
     ':(exclude)packaging/build-mikilinux-deb.sh' ':(exclude)mikilinux' \
-    ':(exclude)artwork/mikilinux' ':(exclude).github' ':(exclude)*.md')
+    ':(exclude)artwork/mikilinux' ':(exclude).github' ':(exclude)*.md' \
+    ':(exclude)iso-mikilinux')
 in_root "$builder" /src/packaging/build-session-deb.sh "0.1${n:++git$n}" </dev/null
 # Mikilinux's own defaults (theme, icons, launcher), Debian build only.
 if [ "$distro" = debian ]; then
-    n=$(changes mikilinux packaging/build-mikilinux-deb.sh)
+    n=$(changes mikilinux packaging/build-mikilinux-deb.sh artwork/mikilinux)
     in_root "$builder" /src/packaging/build-mikilinux-deb.sh "0.1${n:++git$n}" </dev/null
 fi
 

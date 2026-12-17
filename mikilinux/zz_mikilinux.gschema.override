@@ -23,3 +23,17 @@ cursor-theme='breeze_cursors'
 # X11 layout back, with applets that do not work on Wayland.
 [org.mate.panel]
 default-layout='mate-wayland-desktop'
+
+# Mikilinux wallpaper on the desktop.
+[org.mate.background]
+picture-filename='/usr/share/backgrounds/mikilinux/mikilinux-wallpaper-3840x2160.png'
+picture-options='zoom'
+
+# Login screen (slick-greeter): the same wallpaper, not each user's own.
+# Ignored, with a warning, where slick-greeter is not installed.
+[x.dm.slick-greeter]
+background='/usr/share/backgrounds/mikilinux/mikilinux-wallpaper-3840x2160.png'
+draw-user-backgrounds=false
+theme-name='Arc-Dark'
+icon-theme-name='Papirus-Dark'
+cursor-theme-name='breeze_cursors'

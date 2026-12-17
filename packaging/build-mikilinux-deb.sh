@@ -30,6 +30,15 @@ install -Dm644 "$here/mikilinux/org.mikilinux.lid.policy" "$root/usr/share/polki
 install -Dm644 "$here/mikilinux/panel.css" "$root/usr/share/mikilinux/panel.css"
 install -Dm755 "$here/mikilinux/mikilinux-gtk-css" "$root/usr/libexec/mikilinux/mikilinux-gtk-css"
 install -Dm644 "$here/mikilinux/mikilinux-gtk-css.desktop" "$root/etc/xdg/autostart/mikilinux-gtk-css.desktop"
+# Wallpapers: desktop and login screen (set in zz_mikilinux), lock screen.
+install -Dm644 "$here/artwork/mikilinux/mikilinux-wallpaper-3840x2160.png" "$root/usr/share/backgrounds/mikilinux/mikilinux-wallpaper-3840x2160.png"
+install -Dm644 "$here/artwork/mikilinux/mikilinux-lockscreen-3840x2160.png" "$root/usr/share/backgrounds/mikilinux/mikilinux-lockscreen-3840x2160.png"
+install -Dm644 "$here/artwork/mikilinux/logo-mikilinux-mate.png" "$root/usr/share/pixmaps/mikilinux-logo.png"
+# The lock screen's settings belong to mate-wayland-desktop; Mikilinux's own
+# replace them through a dpkg diversion (see preinst), and are given back
+# when mikilinux-settings is removed.
+install -Dm644 "$here/mikilinux/gtklock-config.ini" "$root/etc/xdg/gtklock/config.ini"
+install -Dm644 "$here/mikilinux/lightdm-mikilinux.conf" "$root/etc/lightdm/lightdm.conf.d/60-mikilinux.conf"
 install -Dm644 "$here/mikilinux/themerc-override" "$root/etc/xdg/mate-wayland-desktop/themerc-override"
 
 mkdir -p "$root/DEBIAN"
@@ -39,7 +48,7 @@ Version: $version
 Architecture: all
 Maintainer: Michele Ippoliti <micheleciondolo@users.noreply.github.com>
 Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, breeze-cursor-theme, fuzzel, python3-gi, gir1.2-gtk-3.0, pkexec | policykit-1
-Recommends: blueman, network-manager-applet, pavucontrol, gammastep, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor, power-profiles-daemon
+Recommends: blueman, gparted, gnome-disk-utility, x11-xserver-utils, caja-open-terminal, network-manager-applet, pavucontrol, gammastep, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor, power-profiles-daemon
 Section: x11
 Priority: optional
 Description: Mikilinux defaults for the MATE Wayland session
@@ -48,6 +57,14 @@ Description: Mikilinux defaults for the MATE Wayland session
  pointer, "Pannello", a window to arrange the panel's items, and
  "Impostazioni Mikilinux" for power, touchpad and mouse.
 CONTROL
+cat > "$root/DEBIAN/preinst" <<'PREINST'
+#!/bin/sh
+set -e
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    dpkg-divert --package mikilinux-settings --add --rename \
+        --divert /etc/xdg/gtklock/config.ini.mate-wayland-desktop /etc/xdg/gtklock/config.ini
+fi
+PREINST
 cat > "$root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
@@ -61,8 +78,12 @@ set -e
 if command -v glib-compile-schemas >/dev/null && [ -d /usr/share/glib-2.0/schemas ]; then
     glib-compile-schemas /usr/share/glib-2.0/schemas
 fi
+if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
+    dpkg-divert --package mikilinux-settings --remove --rename \
+        --divert /etc/xdg/gtklock/config.ini.mate-wayland-desktop /etc/xdg/gtklock/config.ini
+fi
 POSTRM
-chmod 755 "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"
+chmod 755 "$root/DEBIAN/preinst" "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"
 
 mkdir -p "$here/packaging/build"
 dpkg-deb --root-owner-group --build "$root" "$here/packaging/build/mikilinux-settings_${version}_all.deb"
