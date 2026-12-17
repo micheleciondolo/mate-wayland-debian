@@ -90,6 +90,13 @@ package sets my own taste, kept apart from upstream's files:
 It is the first piece of **Mikilinux MATE**, a Debian-based distribution
 built on this work.
 
+### Mikilinux MATE ISO (experimental)
+
+A live/install ISO: Debian forky, MATE on Wayland, LibreWolf, the Calamares
+installer. Download it, with the source of every package in it, from
+**[mikilinux.it/mate](https://mikilinux.it/mate/)**. Not yet tested on much
+hardware. What goes into it: [MIKILINUX-ISO.md](../MIKILINUX-ISO.md).
+
 ## Ideas
 
 - **Sharp 1.25 scaling.** MATE is GTK 3, which cannot draw at fractional
@@ -105,6 +112,9 @@ forky. Non è una nuova distro: è un repository APT che si aggiunge alla
 Debian MATE normale e porta MATE 1.29 su Wayland (labwc), con la sessione
 del progetto originale. È sperimentale: compila e si installa, ma va ancora
 provato bene su un desktop vero.
+
+C'è anche una ISO sperimentale, **Mikilinux MATE**, da scaricare su
+[mikilinux.it/mate](https://mikilinux.it/mate/).
 
 ## Credits and licence
 
