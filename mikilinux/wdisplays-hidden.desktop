@@ -1,0 +1,8 @@
+[Desktop Entry]
+# Hidden by mikilinux-settings: MATE's own "Displays" entry (in the
+# Control Center) opens wdisplays too, so this one was a duplicate.
+Type=Application
+Name=wdisplays
+Exec=wdisplays
+Icon=network.cycles.wdisplays
+NoDisplay=true
