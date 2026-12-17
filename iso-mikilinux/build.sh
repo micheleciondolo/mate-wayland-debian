@@ -27,11 +27,11 @@ cd "$work"
 
 # This repository: its signing key, and every package it publishes (so all
 # of Debian's MATE packages that it rebuilds are replaced).
-curl -fsSL "$url/mate-wayland-debian.asc" -o config/archives/mate-wayland-debian.key.chroot
+curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors "$url/mate-wayland-debian.asc" -o config/archives/mate-wayland-debian.key.chroot
 cp config/archives/mate-wayland-debian.key.chroot config/archives/mate-wayland-debian.key.binary
 {
     echo "# Every package of $url (packages.txt)."
-    curl -fsSL "$url/packages.txt"
+    curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors "$url/packages.txt"
 } > config/package-lists/repository.list.chroot
 
 # Installer, its branding and the live session's own files.
