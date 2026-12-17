@@ -11,6 +11,7 @@ lb config noauto \
     --mirror-binary-security http://deb.debian.org/debian-security/ \
     --security true \
     --updates false \
+    --debootstrap-options "--include=ca-certificates" \
     --debian-installer none \
     --binary-images iso-hybrid \
     --uefi-secure-boot enable \

@@ -49,7 +49,8 @@ lb clean --purge >/dev/null 2>&1 || true
 lb config
 lb build
 
-iso=$(ls -1 ./*.iso | head -1)
+iso=$(ls -1 ./*.iso 2>/dev/null | head -1)
+[ -n "$iso" ] || { echo "live-build made no ISO." >&2; exit 1; }
 name="mikilinux-mate-$(date +%Y%m%d)-amd64.iso"
 mv "$iso" "$out/$name"
 ls -l "$out/$name"
