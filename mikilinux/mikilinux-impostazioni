@@ -13,6 +13,10 @@ the Wayland session.
 - Coperchio (lid): logind's HandleLidSwitch settings, written as root by
   mikilinux-lid through pkexec.
 - Modalità energetica: power-profiles-daemon's profile.
+- Puntatore: the mouse pointer's theme and size, written to MATE's and
+  GNOME's settings (org.mate.peripherals-mouse, org.gnome.desktop.interface),
+  as "gsettings set" would. labwc reads them when the session starts, so the
+  change shows everywhere only after logging out and in again.
 - Pannello: opens mikilinux-pannello.
 """
 
@@ -226,6 +230,50 @@ def apply_input():
     return False
 
 
+def cursor_themes():
+    """Installed pointer themes: icon theme folders with a cursors/ folder."""
+    dirs = [os.path.expanduser("~/.icons"),
+            os.path.join(GLib.get_user_data_dir(), "icons")]
+    dirs += [os.path.join(d, "icons") for d in GLib.get_system_data_dirs()]
+    names = set()
+    for base in dirs:
+        try:
+            for name in os.listdir(base):
+                if os.path.isdir(os.path.join(base, name, "cursors")):
+                    names.add(name)
+        except OSError:
+            pass
+    names.discard("default")
+    return sorted(names, key=lambda n: (n != "breeze_cursors", n.lower()))
+
+
+def settings(schema):
+    source = Gio.SettingsSchemaSource.get_default()
+    if source and source.lookup(schema, True):
+        return Gio.Settings.new(schema)
+    return None
+
+
+def read_cursor():
+    mouse = settings("org.mate.peripherals-mouse")
+    if not mouse:
+        return "breeze_cursors", 24
+    return mouse.get_string("cursor-theme"), mouse.get_int("cursor-size")
+
+
+def write_cursor(theme, size):
+    """What these commands do:
+    gsettings set org.mate.peripherals-mouse cursor-theme THEME
+    gsettings set org.gnome.desktop.interface cursor-theme THEME
+    (and cursor-size for both)."""
+    for schema in ("org.mate.peripherals-mouse", "org.gnome.desktop.interface"):
+        s = settings(schema)
+        if s:
+            s.set_string("cursor-theme", theme)
+            s.set_int("cursor-size", size)
+    Gio.Settings.sync()
+
+
 # ------------------------------------------------------------------- UI ---
 
 def heading(text):
@@ -263,6 +311,7 @@ class Window(Gtk.ApplicationWindow):
 
         stack.add_titled(self._power_page(), "power", "Alimentazione")
         stack.add_titled(self._input_page(), "input", "Touchpad e mouse")
+        stack.add_titled(self._pointer_page(), "pointer", "Puntatore")
         stack.add_titled(self._panel_page(), "panel", "Pannello")
 
     # helpers
@@ -427,6 +476,68 @@ class Window(Gtk.ApplicationWindow):
             self.status.set_text("Touchpad e mouse: applicato.")
         else:
             self.status.set_text("Touchpad e mouse: salvato, attivo dal prossimo accesso.")
+
+    # Puntatore
+    POINTER_SIZES = [(24, "Normale (24)"), (32, "Grande (32)"), (48, "Molto grande (48)"), (64, "Enorme (64)")]
+
+    def _pointer_page(self):
+        page = self._page()
+        page.pack_start(heading("Puntatore del mouse"), False, False, 0)
+        theme, size = read_cursor()
+
+        grid = Gtk.Grid(column_spacing=12, row_spacing=8)
+        grid.attach(Gtk.Label(label="Tema", xalign=0), 0, 0, 1, 1)
+        self.cursor_theme = Gtk.ComboBoxText()
+        themes = cursor_themes()
+        if theme and theme not in themes:
+            themes.append(theme)
+        for name in themes:
+            self.cursor_theme.append(name, "Breeze (scuro)" if name == "breeze_cursors" else name)
+        self.cursor_theme.set_active_id(theme)
+        grid.attach(self.cursor_theme, 1, 0, 1, 1)
+
+        grid.attach(Gtk.Label(label="Dimensione", xalign=0), 0, 1, 1, 1)
+        self.cursor_size = Gtk.ComboBoxText()
+        sizes = dict(self.POINTER_SIZES)
+        if size not in sizes:
+            sizes[size] = "%d" % size
+        for value, text in sorted(sizes.items()):
+            self.cursor_size.append(str(value), text)
+        self.cursor_size.set_active_id(str(size))
+        grid.attach(self.cursor_size, 1, 1, 1, 1)
+        page.pack_start(grid, False, False, 0)
+
+        buttons = Gtk.Box(spacing=8)
+        apply_button = Gtk.Button.new_with_label("Applica")
+        apply_button.get_style_context().add_class("suggested-action")
+        apply_button.connect("clicked", self._apply_pointer)
+        breeze = Gtk.Button.new_with_label("Rimetti Breeze")
+        breeze.connect("clicked", self._breeze_pointer)
+        buttons.pack_start(apply_button, False, False, 0)
+        buttons.pack_start(breeze, False, False, 0)
+        page.pack_start(buttons, False, False, 0)
+
+        warning = Gtk.Label(xalign=0, wrap=True)
+        warning.set_markup("<b>Dopo aver applicato, esci e rientra</b> (menu Sistema → Esci, poi accedi "
+                           "di nuovo): solo allora il nuovo puntatore si vede ovunque. Non serve "
+                           "riavviare il computer.")
+        page.pack_start(warning, False, False, 6)
+        page.pack_start(note("Se cambi tema da Aspetto di MATE, il puntatore può tornare quello del tema "
+                             "scelto: in quel caso torna qui e premi «Rimetti Breeze»."), False, False, 0)
+        return page
+
+    def _apply_pointer(self, *_):
+        theme = self.cursor_theme.get_active_id()
+        size = int(self.cursor_size.get_active_id() or 24)
+        if not theme:
+            return
+        write_cursor(theme, size)
+        self.status.set_text("Puntatore salvato. Esci e rientra per vederlo ovunque.")
+
+    def _breeze_pointer(self, *_):
+        self.cursor_theme.set_active_id("breeze_cursors")
+        self.cursor_size.set_active_id("24")
+        self._apply_pointer()
 
     # Pannello
     def _panel_page(self):
