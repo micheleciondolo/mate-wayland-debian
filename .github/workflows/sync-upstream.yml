@@ -6,6 +6,11 @@ name: Sync with upstream
 
 on:
   workflow_dispatch:
+    inputs:
+      build:
+        description: "Start the Debian build even if nothing new came in"
+        type: boolean
+        default: false
   schedule:
     - cron: '41 2 * * 0'   # Sundays
 
@@ -46,7 +51,7 @@ jobs:
       # A push made with the workflow token does not start other workflows,
       # so start the build explicitly.
       - name: Start the Debian build
-        if: steps.merge.outputs.changed == 'true'
+        if: steps.merge.outputs.changed == 'true' || inputs.build
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run debian-apt-repo.yml --ref main --repo "$GITHUB_REPOSITORY"
