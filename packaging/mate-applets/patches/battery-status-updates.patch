@@ -1,0 +1,47 @@
+--- a/battstat/battstat-upower.c
++++ b/battstat/battstat-upower.c
+@@ -61,8 +61,27 @@
+   g_idle_add (update_status_idle, NULL);
+ }
+ 
++/* A battery's state or charge changed, or the computer went on or off
++ * mains power. Since the first event stops the applet's polling
++ * (battstat_applet.c: event_driven), these must come as events too:
++ * "device-added" and "device-removed" alone left the applet showing a
++ * stale state (charging when unplugged, on battery when plugged in).
++ */
++static void
++device_changed_cb (GObject *object, GParamSpec *pspec, gpointer user_data) {
++  schedule_status_callback ();
++}
++
++static void
++watch_device (UpDevice *device) {
++  g_signal_connect (device, "notify", G_CALLBACK (device_changed_cb), NULL);
++}
++
+ static void
+ device_cb (UpClient *client, UpDevice *device, gpointer user_data) {
++  /* Kept for as long as the applet runs, so its changes keep coming. */
++  g_object_ref (device);
++  watch_device (device);
+   schedule_status_callback ();
+ }
+ 
+@@ -89,8 +108,16 @@
+   if (!devices) {
+     goto error_shutdownclient;
+   }
++  /* Watched devices stay referenced for as long as the applet runs. */
++  guint i;
++  for (i = 0; i < devices->len; i++) {
++    UpDevice *device = g_ptr_array_index (devices, i);
++    g_object_ref (device);
++    watch_device (device);
++  }
+   g_ptr_array_unref (devices);
+ 
++  g_signal_connect (upc, "notify::on-battery", G_CALLBACK (device_changed_cb), NULL);
+   g_signal_connect_after (upc, "device-added", G_CALLBACK (device_cb), NULL);
+   g_signal_connect_after (upc, "device-removed", G_CALLBACK (device_removed_cb), NULL);
+ 
