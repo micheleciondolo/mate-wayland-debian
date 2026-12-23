@@ -56,6 +56,12 @@ window.mikilinux-backdrop { background: transparent; }
 .mikilinux-menu list, .mikilinux-menu scrolledwindow { background-color: transparent; }
 .mikilinux-menu row { padding: 5px 8px; border-radius: 3px; }
 .mikilinux-menu .session button { padding: 4px 10px; }
+.mikilinux-menu .categories button { padding: 5px 8px; border-radius: 3px; }
+.mikilinux-menu .categories button.chosen {
+    background-image: none;
+    background-color: @theme_selected_bg_color;
+    color: @theme_selected_fg_color;
+}
 """
 
 
@@ -210,12 +216,12 @@ class Menu:
 
         middle = Gtk.Box(spacing=8)
         outer.pack_start(middle, True, True, 0)
-        self.categories = Gtk.ListBox()
-        self.categories.connect("row-selected", self._category)
-        side = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        side.set_size_request(185, -1)
-        side.add(self.categories)
-        middle.pack_start(side, False, False, 0)
+        # Plain buttons in a plain box (a list here did not take clicks in
+        # one real session, though its neighbour did).
+        self.categories = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.categories.set_size_request(185, -1)
+        self.categories.get_style_context().add_class("categories")
+        middle.pack_start(self.categories, False, False, 0)
         middle.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
 
         self.apps = Gtk.ListBox(activate_on_single_click=True)
@@ -265,13 +271,14 @@ class Menu:
         entries = [(FAVOURITES, "Preferiti", "starred"), (ALL, "Tutte", "view-grid")]
         entries += [(i, label, icon) for i, label, icon, _ in CATEGORIES if i in used]
         for ident, label, icon in entries:
-            row = Gtk.ListBoxRow(can_focus=False)
-            row.ident = ident
+            button = Gtk.Button(relief=Gtk.ReliefStyle.NONE, can_focus=False)
+            button.ident = ident
             box = Gtk.Box(spacing=10)
             box.pack_start(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU), False, False, 0)
             box.pack_start(Gtk.Label(label=label, xalign=0), True, True, 0)
-            row.add(box)
-            self.categories.add(row)
+            button.add(box)
+            button.connect("clicked", lambda b: self._category(b.ident))
+            self.categories.pack_start(button, False, False, 0)
         self.categories.show_all()
         self._reset()
 
@@ -325,10 +332,11 @@ class Menu:
         self.categories.set_opacity(0.45 if self.words else 1.0)
         self._update()
 
-    def _category(self, _, row):
-        if row is None:
-            return
-        self.category = row.ident
+    def _category(self, ident):
+        self.category = ident
+        for button in self.categories.get_children():
+            style = button.get_style_context()
+            (style.add_class if button.ident == ident else style.remove_class)("chosen")
         if self.entry.get_text():
             self.entry.set_text("")  # updates the list
         else:
@@ -337,11 +345,7 @@ class Menu:
     def _reset(self):
         self.entry.set_text("")
         favourites = any(r.ident in self.favourites for r in self.rows)
-        rows = self.categories.get_children()
-        if rows:
-            wanted = rows[0 if favourites else 1]
-            self.categories.unselect_all()
-            self.categories.select_row(wanted)
+        self._category(FAVOURITES if favourites else ALL)
 
     def _move(self, step):
         shown = self._shown()
@@ -355,10 +359,9 @@ class Menu:
         self.scroll.get_vadjustment().clamp_page(where.y, where.y + where.height)
 
     def _move_category(self, step):
-        rows = self.categories.get_children()
-        current = self.categories.get_selected_row()
-        place = (rows.index(current) if current in rows else 0) + step
-        self.categories.select_row(rows[place % len(rows)])
+        idents = [button.ident for button in self.categories.get_children()]
+        place = (idents.index(self.category) if self.category in idents else 0) + step
+        self._category(idents[place % len(idents)])
 
     def _key(self, _, event):
         key = Gdk.keyval_name(event.keyval)

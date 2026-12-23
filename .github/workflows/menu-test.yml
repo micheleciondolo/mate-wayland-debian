@@ -43,7 +43,7 @@ jobs:
           sleep 2; /usr/libexec/mikilinux/mikilinux-menu-app --gapplication-service & sleep 8
           super; grim $T/shots/1-open.png
           # Preferiti, Tutte, Internet, Audio e video, Sistema
-          at 60 146; wlrctl pointer click left; sleep 1; grim $T/shots/2-category.png
+          at 60 196; wlrctl pointer click left; sleep 1; grim $T/shots/2-category.png
           at 300 60; wlrctl pointer click left; sleep 1; grim $T/shots/3-started.png
           super; wtype -s 300 "thund" -s 500 -k Return -s 500; sleep 1
           labwc --exit
