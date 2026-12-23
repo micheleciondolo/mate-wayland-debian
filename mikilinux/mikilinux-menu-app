@@ -173,9 +173,15 @@ class Menu:
         if visual:
             self.backdrop.set_visual(visual)
         self.backdrop.get_style_context().add_class("mikilinux-backdrop")
-        self.backdrop.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.TOUCH_MASK)
-        self.backdrop.connect("button-press-event", lambda *_: self.hide() or True)
-        self.backdrop.connect("touch-event", lambda *_: self.hide() or True)
+        # Closes when the button is let go, not when it is pressed: hiding a
+        # window under a held button loses the release, GTK goes on believing
+        # that the button is down, and from then on the menu ignores the mouse.
+        self.backdrop.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK
+                                 | Gdk.EventMask.TOUCH_MASK)
+        self.pressed_outside = False
+        self.backdrop.connect("button-press-event", self._outside_pressed)
+        self.backdrop.connect("button-release-event", self._outside_released)
+        self.backdrop.connect("touch-event", self._outside_touched)
 
         self.window = Gtk.Window(application=app)
         self._layer(self.window, 0)
@@ -201,6 +207,21 @@ class Menu:
         # -1: over the panels too; 0: in the space the panels leave.
         GtkLayerShell.set_exclusive_zone(window, zone)
 
+    def _outside_pressed(self, *_):
+        self.pressed_outside = True
+        return True
+
+    def _outside_released(self, *_):
+        if self.pressed_outside:
+            self.pressed_outside = False
+            GLib.idle_add(self.hide)  # once this event is over
+        return True
+
+    def _outside_touched(self, _, event):
+        if event.type in (Gdk.EventType.TOUCH_END, Gdk.EventType.TOUCH_CANCEL):
+            GLib.idle_add(self.hide)
+        return True
+
     # ------------------------------------------------------------ content ---
 
     def _content(self):
@@ -216,8 +237,6 @@ class Menu:
 
         middle = Gtk.Box(spacing=8)
         outer.pack_start(middle, True, True, 0)
-        # Plain buttons in a plain box (a list here did not take clicks in
-        # one real session, though its neighbour did).
         self.categories = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.categories.set_size_request(185, -1)
         self.categories.get_style_context().add_class("categories")
