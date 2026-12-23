@@ -14,3 +14,11 @@ thunderbird-l10n-it
 transmission-gtk
 amd64-microcode
 intel-microcode
+# By name: left to the task's recommendations, apt sometimes chose the
+# version of LibreOffice without windows. Here a problem stops the build.
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-draw
+libreoffice-gtk3
+libreoffice-l10n-it

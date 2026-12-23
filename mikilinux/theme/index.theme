@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Mikilinux
+Comment=Arc-Dark with Papirus icons and the Breeze pointer
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Arc-Dark
+MetacityTheme=Arc-Dark
+IconTheme=Papirus-Dark
+CursorTheme=breeze_cursors

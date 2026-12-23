@@ -31,6 +31,9 @@ install -Dm755 "$here/mikilinux/mikilinux-lid" "$root/usr/libexec/mikilinux/miki
 install -Dm644 "$here/mikilinux/org.mikilinux.lid.policy" "$root/usr/share/polkit-1/actions/org.mikilinux.lid.policy"
 # labwc reads themerc-override from its configuration folder, which for this
 # session is /etc/xdg/mate-wayland-desktop (or the user's own copy).
+# "Mikilinux" in Appearance: choosing Arc-Dark there also brings the icons
+# and pointer that theme names (Adwaita, DMZ-Black); this brings ours.
+install -Dm644 "$here/mikilinux/theme/index.theme" "$root/usr/share/themes/Mikilinux/index.theme"
 install -Dm644 "$here/mikilinux/panel.css" "$root/usr/share/mikilinux/panel.css"
 install -Dm755 "$here/mikilinux/mikilinux-gtk-css" "$root/usr/libexec/mikilinux/mikilinux-gtk-css"
 install -Dm644 "$here/mikilinux/mikilinux-gtk-css.desktop" "$root/etc/xdg/autostart/mikilinux-gtk-css.desktop"

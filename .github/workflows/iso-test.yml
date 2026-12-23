@@ -1,0 +1,48 @@
+# Boots an ISO built earlier in a virtual machine and shows what appears.
+# Started by hand, with the run ID of a "Mikilinux ISO" run (default: the
+# latest). The picture is kept with the run, and printed in the log (base64).
+name: ISO boot test
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_run:
+        description: "Run ID of the ISO build (empty: the latest)"
+        default: ""
+  push:
+    branches: [main]
+    paths: ['.github/workflows/iso-test.yml', 'iso-mikilinux/boot-test.py']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which ISO
+        id: which
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.from_run }}
+        run: |
+          [ -n "$RUN" ] || RUN=$(gh run list -w mikilinux-iso.yml -s success -L 1 --json databaseId --jq '.[0].databaseId')
+          echo "run=$RUN" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ steps.which.outputs.run }}
+          github-token: ${{ github.token }}
+          path: iso
+          merge-multiple: true
+      - name: Boot it
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf python3-pil >/dev/null
+          ls -lh iso/*.iso; ls -l /dev/kvm
+          sudo /usr/bin/python3 iso-mikilinux/boot-test.py iso/*.iso boot
+          base64 -w 2000 boot/boot.jpg | sed 's/^/IMG:/'
+      - uses: actions/upload-artifact@v4
+        with: { name: boot, path: boot/boot.jpg, retention-days: 14 }
