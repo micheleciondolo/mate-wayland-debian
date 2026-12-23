@@ -45,10 +45,9 @@ def write(text):
         say("sendkey " + letter)
 
 
-time.sleep(12)
+time.sleep(5)
 shot("1-boot")
-say("sendkey ret")
-time.sleep(100)
+time.sleep(115)  # the boot menu starts by itself
 shot("2-desktop")
 say("sendkey meta_l")
 time.sleep(5)

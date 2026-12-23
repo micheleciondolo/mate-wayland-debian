@@ -5,3 +5,6 @@ set -e
 sed -i 's/^# *\(it_IT.UTF-8\)/\1/; s/^# *\(en_US.UTF-8\)/\1/' /etc/locale.gen
 locale-gen
 glib-compile-schemas /usr/share/glib-2.0/schemas
+# Calamares' own menu entry ("Install System") does not open on Wayland;
+# "Installa Mikilinux" does the same and works.
+echo 'NoDisplay=true' >> /usr/share/applications/calamares.desktop

@@ -74,6 +74,17 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+      # The picture is in the log (base64) and in the "boot" artifact.
+      - name: Boot the ISO in a virtual machine
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf python3-pil >/dev/null
+          sudo /usr/bin/python3 iso-mikilinux/boot-test.py "${{ steps.iso.outputs.path }}" boot
+          base64 -w 2000 boot/boot.jpg | sed 's/^/IMG:/'
+
+      - uses: actions/upload-artifact@v4
+        with: { name: boot, path: boot/boot.jpg, retention-days: 14 }
+
       - name: Publish on the website
         env:
           FTP_HOST: ${{ secrets.MIKILINUX_FTP_HOST }}

@@ -13,6 +13,14 @@ icon-theme='Papirus-Dark'
 color-scheme='prefer-dark'
 cursor-theme='breeze_cursors'
 
+# Debian's MATE sets the same keys once more, only for sessions named MATE
+# (Menta, a light theme), and such a group wins over the plain one above.
+[org.gnome.desktop.interface:MATE]
+gtk-theme='Arc-Dark'
+icon-theme='Papirus-Dark'
+color-scheme='prefer-dark'
+cursor-theme='breeze_cursors'
+
 # Dark mouse pointer (Breeze, from breeze-cursor-theme): unlike DMZ-Black it
 # has every pointer shape modern applications ask for (resize, drag...).
 [org.mate.peripherals-mouse]

@@ -34,6 +34,16 @@ cp config/archives/mate-wayland-debian.key.chroot config/archives/mate-wayland-d
     curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors "$url/packages.txt"
 } > config/package-lists/repository.list.chroot
 
+# Boot menu: live-build's own, with Mikilinux's picture and names, starting
+# by itself after five seconds.
+cp -r /usr/share/live/build/bootloaders config/bootloaders
+cp "$here/boot-splash.svg" config/bootloaders/splash.svg
+sed -i 's/^timeout 0$/timeout 50/' config/bootloaders/isolinux/isolinux.cfg
+grep -q '^timeout 50$' config/bootloaders/isolinux/isolinux.cfg
+echo 'set timeout=5' >> config/bootloaders/grub-pc/config.cfg
+sed -i 's/Live system/Mikilinux MATE/' config/bootloaders/syslinux_common/live.cfg.in \
+    config/bootloaders/grub-pc/grub.cfg
+
 # Installer, its branding and the live session's own files.
 inc=config/includes.chroot
 mkdir -p "$inc/etc/calamares" "$inc/usr/bin" "$inc/usr/share/applications" \
