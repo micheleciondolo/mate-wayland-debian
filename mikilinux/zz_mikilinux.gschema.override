@@ -22,7 +22,7 @@ cursor-theme='breeze_cursors'
 # too (90_), but Debian's MATE defaults come after that and put Debian's
 # X11 layout back, with applets that do not work on Wayland.
 [org.mate.panel]
-default-layout='mate-wayland-desktop'
+default-layout='mikilinux'
 
 # Mikilinux wallpaper on the desktop.
 [org.mate.background]

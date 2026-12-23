@@ -49,9 +49,7 @@ CATEGORIES = [
 ]
 DEFAULT_FAVOURITES = ["librewolf.desktop", "caja-browser.desktop", "mate-terminal.desktop",
                       "mikilinux-impostazioni.desktop", "matecc.desktop"]
-# This menu itself; and the session's HiDPI Launcher, a fuzzel picker whose
-# job the right-click menu does here.
-HIDDEN = {"mikilinux-menu.desktop", "hidpi-launcher.desktop"}
+HIDDEN = {"mikilinux-menu.desktop"}
 
 CSS = b"""
 window.mikilinux-backdrop { background: transparent; }
@@ -432,12 +430,6 @@ class Menu:
         item = Gtk.MenuItem(label="Metti sulla scrivania")
         item.connect("activate", lambda *_: self._to_desktop(row))
         menu.append(item)
-        if shutil.which("hidpi-fix"):
-            # The session's own tool: starts the program sharp, asks whether
-            # it worked and remembers it (or offers to undo that).
-            item = Gtk.MenuItem(label="Rendi nitida (se è sfocata)…")
-            item.connect("activate", lambda *_: (self.hide(), self._spawn("hidpi-fix", row.ident)))
-            menu.append(item)
         menu.show_all()
         menu.attach_to_widget(row, None)
         # The row's tooltip would come up over the menu.

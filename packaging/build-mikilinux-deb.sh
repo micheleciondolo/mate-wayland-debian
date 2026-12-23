@@ -2,7 +2,6 @@
 # Packages Mikilinux's own defaults as mikilinux-settings_<version>_all.deb
 # in packaging/build/: the Arc-Dark theme, Papirus-Dark icons, the
 # application menu (Menu Mikilinux), and Arc-Dark window title bars.
-# Kept apart from mate-wayland-desktop, so upstream's files stay as they are.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -11,11 +10,14 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 
 install -Dm644 "$here/mikilinux/zz_mikilinux.gschema.override" "$root/usr/share/glib-2.0/schemas/zz_mikilinux.gschema.override"
-# The application menu, on the Super key. The session's rc.xml runs
-# mikilinux-launcher for that key when it exists, so that name leads here.
+# The application menu: on the Super key (labwc/rc.xml) and as a button on
+# the panel (mikilinux.layout, the panel new users start with).
 install -Dm755 "$here/mikilinux/mikilinux-menu-app" "$root/usr/libexec/mikilinux/mikilinux-menu-app"
 install -Dm755 "$here/mikilinux/mikilinux-menu" "$root/usr/bin/mikilinux-menu"
+# The name a session started before this version still calls for Super.
 ln -s mikilinux-menu "$root/usr/bin/mikilinux-launcher"
+install -Dm644 "$here/mikilinux/mikilinux.layout" "$root/usr/share/mate-panel/layouts/mikilinux.layout"
+install -Dm644 "$here/artwork/mikilinux/mikilinux-menu.png" "$root/usr/share/icons/hicolor/256x256/apps/mikilinux-menu.png"
 install -Dm644 "$here/mikilinux/mikilinux-menu.desktop" "$root/usr/share/applications/mikilinux-menu.desktop"
 install -Dm644 "$here/mikilinux/mikilinux-menu-autostart.desktop" "$root/etc/xdg/autostart/mikilinux-menu.desktop"
 # Panel settings without dragging (dragging on the panel jumps on Wayland).
@@ -42,7 +44,6 @@ install -Dm644 "$here/artwork/mikilinux/logo-mikilinux-mate.png" "$root/usr/shar
 # when mikilinux-settings is removed.
 install -Dm644 "$here/mikilinux/gtklock-config.ini" "$root/etc/xdg/gtklock/config.ini"
 install -Dm644 "$here/mikilinux/wdisplays-hidden.desktop" "$root/usr/share/applications/network.cycles.wdisplays.desktop"
-install -Dm644 "$here/mikilinux/hidpi-launcher-hidden.desktop" "$root/usr/share/applications/hidpi-launcher.desktop"
 install -Dm644 "$here/mikilinux/lightdm-mikilinux.conf" "$root/etc/lightdm/lightdm.conf.d/60-mikilinux.conf"
 install -Dm644 "$here/mikilinux/themerc-override" "$root/etc/xdg/mate-wayland-desktop/themerc-override"
 
@@ -71,9 +72,6 @@ if [ "$1" = install ] || [ "$1" = upgrade ]; then
     dpkg-divert --package mikilinux-settings --add --rename \
         --divert /usr/share/applications/network.cycles.wdisplays.desktop.wdisplays \
         /usr/share/applications/network.cycles.wdisplays.desktop
-    dpkg-divert --package mikilinux-settings --add --rename \
-        --divert /usr/share/applications/hidpi-launcher.desktop.mate-wayland-desktop \
-        /usr/share/applications/hidpi-launcher.desktop
 fi
 PREINST
 cat > "$root/DEBIAN/postinst" <<'POSTINST'
@@ -81,6 +79,12 @@ cat > "$root/DEBIAN/postinst" <<'POSTINST'
 set -e
 if [ "$1" = configure ] && command -v glib-compile-schemas >/dev/null; then
     glib-compile-schemas /usr/share/glib-2.0/schemas
+fi
+# Versions 0.1+git24 and nearby hid the HiDPI launcher, which is gone now.
+if [ "$1" = configure ] && [ "$(dpkg-divert --listpackage /usr/share/applications/hidpi-launcher.desktop)" = mikilinux-settings ]; then
+    dpkg-divert --package mikilinux-settings --remove --rename \
+        --divert /usr/share/applications/hidpi-launcher.desktop.mate-wayland-desktop \
+        /usr/share/applications/hidpi-launcher.desktop
 fi
 POSTINST
 cat > "$root/DEBIAN/postrm" <<'POSTRM'
@@ -95,9 +99,6 @@ if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
     dpkg-divert --package mikilinux-settings --remove --rename \
         --divert /usr/share/applications/network.cycles.wdisplays.desktop.wdisplays \
         /usr/share/applications/network.cycles.wdisplays.desktop
-    dpkg-divert --package mikilinux-settings --remove --rename \
-        --divert /usr/share/applications/hidpi-launcher.desktop.mate-wayland-desktop \
-        /usr/share/applications/hidpi-launcher.desktop
 fi
 POSTRM
 chmod 755 "$root/DEBIAN/preinst" "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"

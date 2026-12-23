@@ -1,9 +1,8 @@
-# Shared by iso/build-iso.sh and packaging/build-all.sh (sourced, not run).
+# Shared by packaging/build-all.sh and packaging/test-install.sh (sourced,
+# not run).
 #
-# Everything that needs Ubuntu (building packages, installing the system
-# for the ISO, packing the image) happens inside Ubuntu system directories
-# under iso/cache/ and iso/work/, so the build host can be any Linux with
-# debootstrap. The host is protected as follows:
+# Building and testing packages happens inside Debian system directories
+# under cache/, so the build host can be any Linux with debootstrap. The host is protected as follows:
 #   - Nothing is installed on the host.
 #   - The build runs in private mount, process, hostname and IPC
 #     namespaces. Its mounts are invisible to the host and vanish when it
@@ -15,9 +14,9 @@
 # Callers set: suite, mirror, cache.
 #
 # DISTRO selects the distribution the build systems are made of:
-#   DISTRO=ubuntu (default)  Ubuntu, as upstream
-#   DISTRO=debian            Debian (e.g. SUITE=forky MIRROR=http://deb.debian.org/debian)
-distro=${DISTRO:-ubuntu}
+#   DISTRO=debian (default)  Debian (e.g. SUITE=forky MIRROR=http://deb.debian.org/debian)
+#   DISTRO=ubuntu            Ubuntu (not used by Mikilinux)
+distro=${DISTRO:-debian}
 case "$distro" in
     ubuntu|debian) ;;
     *) echo "Unknown DISTRO: $distro (ubuntu or debian)" >&2; exit 1 ;;

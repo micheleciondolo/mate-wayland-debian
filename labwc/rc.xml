@@ -50,10 +50,10 @@
     </keybind>
     <!-- Search and start an application: Super on its own, or Super+Space -->
     <keybind key="Super_L" onRelease="yes">
-      <action name="Execute" command="sh -c 'command -v mikilinux-launcher &gt;/dev/null &amp;&amp; exec mikilinux-launcher || exec fuzzel'"/>
+      <action name="Execute" command="mikilinux-menu"/>
     </keybind>
     <keybind key="W-space">
-      <action name="Execute" command="sh -c 'command -v mikilinux-launcher &gt;/dev/null &amp;&amp; exec mikilinux-launcher || exec fuzzel'"/>
+      <action name="Execute" command="mikilinux-menu"/>
     </keybind>
     <keybind key="C-A-t">
       <action name="Execute" command="mate-terminal"/>

@@ -1,8 +1,0 @@
-[Desktop Entry]
-# Hidden by mikilinux-settings: this picker needs fuzzel, and Menu Mikilinux
-# does the same with a right click on a program.
-Type=Application
-Name=HiDPI Launcher
-Exec=hidpi-menu
-Icon=preferences-desktop-display
-NoDisplay=true

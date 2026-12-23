@@ -1,0 +1,23 @@
+# Once a week, looks for MATE releases newer than those in
+# packaging/packages.conf and opens an issue for each (GitHub e-mails it).
+# Nothing is built or changed: a new version is tried by hand first.
+name: New MATE versions
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * 1'   # Mondays
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with MATE's releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: packaging/check-versions.sh --issues

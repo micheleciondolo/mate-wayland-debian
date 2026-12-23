@@ -3,6 +3,6 @@ Type=Application
 Name=Menu Mikilinux
 Comment=Menu delle applicazioni con la ricerca
 Exec=mikilinux-menu
-Icon=mikilinux-logo
+Icon=mikilinux-menu
 Categories=Utility;
 OnlyShowIn=MATE;

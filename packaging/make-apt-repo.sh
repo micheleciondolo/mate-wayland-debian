@@ -153,7 +153,7 @@ pre{background:#f2f2f2;padding:.8rem;overflow-x:auto;border-radius:6px}code{font
 </head><body>
 <h1>MATE Wayland Desktop for Debian $suite</h1>
 <p>MATE 1.29 built for Wayland, and the session that runs it on the labwc compositor.
-Based on <a href="https://github.com/scottsturrock/mate-wayland-desktop">MATE Wayland Desktop</a>.</p>
+Based on Scott Sturrock's <a href="https://github.com/scottsturrock/mate-wayland-desktop">MATE Wayland Desktop</a>.</p>
 <h2>Install</h2>
 <p>On Debian $suite with MATE installed:</p>
 <pre><code>curl -fsSL $url/setup.sh | sudo sh</code></pre>

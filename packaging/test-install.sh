@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks that the APT repository made by make-apt-repo.sh installs on a clean
-# Debian system: bootstraps Debian $SUITE in iso/cache/testroot, installs the
+# Debian system: bootstraps Debian $SUITE in cache/testroot, installs the
 # MATE desktop from Debian, adds the repository (from a local directory) with
 # the same pin setup.sh uses, and installs what setup.sh installs. Fails if
 # apt cannot resolve the dependencies or if any of Debian's MATE packages is
@@ -15,7 +15,7 @@ repo=$(cd "$1" && pwd)
 DISTRO=debian
 suite=${SUITE:-forky}
 mirror=${MIRROR:-http://deb.debian.org/debian}
-cache="$top/iso/cache"
+cache="$top/cache"
 root="$cache/testroot"
 . "$top/lib/ubuntu-root.sh"
 isolate "$0" "$@"
