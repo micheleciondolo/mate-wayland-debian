@@ -1,0 +1,11 @@
+#!/bin/sh
+# Opens Menu Mikilinux, or closes it when it is open. The menu is normally
+# already running, hidden (started at login), so it only has to be asked;
+# if it is not, it is started now. Also installed as mikilinux-launcher,
+# the command the session's Super key runs.
+if gdbus call --session --timeout 3 --dest org.mikilinux.Menu \
+    --object-path /org/mikilinux/Menu \
+    --method org.freedesktop.Application.Activate '{}' >/dev/null 2>&1; then
+    exit 0
+fi
+exec /usr/libexec/mikilinux/mikilinux-menu-app

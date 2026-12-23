@@ -1,0 +1,507 @@
+#!/usr/bin/python3
+"""Menu Mikilinux: a small application menu in the spirit of Brisk Menu, for
+Wayland. Search on top, categories on the left, applications on the right,
+lock / log out / shut down at the bottom.
+
+It is a program of its own (not a panel applet), so a fault in it cannot take
+the panel down. It stays running, hidden, and opens at once when asked:
+/usr/bin/mikilinux-menu (the Super key, or its button on the panel) activates
+it over D-Bus; activating it while it is open closes it.
+
+Two gtk-layer-shell surfaces: the menu, in the corner next to the panel, and
+under it a transparent one over the whole screen, so that a click anywhere
+outside closes the menu. Colours and icons are those of the GTK theme.
+Favourites: ~/.config/mikilinux/menu.json.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unicodedata
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell, Pango  # noqa: E402
+
+APP_ID = "org.mikilinux.Menu"
+CONFIG = os.path.join(GLib.get_user_config_dir(), "mikilinux", "menu.json")
+WIDTH, HEIGHT = 540, 520
+
+FAVOURITES, ALL = "favourites", "all"
+CATEGORIES = [
+    # id, label, icon, desktop-entry categories; the first match counts
+    ("settings", "Impostazioni", "preferences-desktop", {"Settings", "DesktopSettings", "HardwareSettings"}),
+    ("internet", "Internet", "applications-internet", {"Network", "WebBrowser", "Email"}),
+    ("office", "Ufficio", "applications-office", {"Office"}),
+    ("graphics", "Grafica", "applications-graphics", {"Graphics"}),
+    ("media", "Audio e video", "applications-multimedia", {"AudioVideo", "Audio", "Video"}),
+    ("games", "Giochi", "applications-games", {"Game"}),
+    ("development", "Programmazione", "applications-development", {"Development"}),
+    ("education", "Istruzione e scienza", "applications-science", {"Education", "Science"}),
+    ("system", "Sistema", "applications-system", {"System"}),
+    ("accessories", "Accessori", "applications-accessories", {"Utility"}),
+    ("other", "Altro", "applications-other", set()),
+]
+DEFAULT_FAVOURITES = ["librewolf.desktop", "caja-browser.desktop", "mate-terminal.desktop",
+                      "mikilinux-impostazioni.desktop", "matecc.desktop"]
+HIDDEN = {"mikilinux-menu.desktop"}
+
+CSS = b"""
+window.mikilinux-backdrop { background: transparent; }
+.mikilinux-menu list, .mikilinux-menu scrolledwindow { background-color: transparent; }
+.mikilinux-menu row { padding: 5px 8px; border-radius: 3px; }
+.mikilinux-menu .session button { padding: 4px 10px; }
+"""
+
+
+def fold(text):
+    """Lower case without accents, for searching."""
+    text = unicodedata.normalize("NFKD", text or "")
+    return "".join(c for c in text if not unicodedata.combining(c)).casefold()
+
+
+def category_of(info):
+    have = set((info.get_categories() or "").split(";"))
+    for ident, _, _, wanted in CATEGORIES:
+        if have & wanted:
+            return ident
+    return "other"
+
+
+def read_favourites():
+    try:
+        with open(CONFIG, encoding="utf-8") as handle:
+            value = json.load(handle)["favourites"]
+        return [v for v in value if isinstance(v, str)]
+    except (OSError, ValueError, KeyError, TypeError):
+        return list(DEFAULT_FAVOURITES)
+
+
+def write_favourites(ids):
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    temporary = CONFIG + ".new"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        json.dump({"favourites": ids}, handle, indent=2)
+    os.replace(temporary, CONFIG)
+
+
+def panel_at_bottom():
+    """True when the only panels are at the bottom of the screen."""
+    source = Gio.SettingsSchemaSource.get_default()
+    if not (source and source.lookup("org.mate.panel", True)
+            and source.lookup("org.mate.panel.toplevel", True)):
+        return False
+    edges = []
+    for name in Gio.Settings.new("org.mate.panel").get_strv("toplevel-id-list"):
+        toplevel = Gio.Settings.new_with_path(
+            "org.mate.panel.toplevel", "/org/mate/panel/toplevels/%s/" % name)
+        edges.append(toplevel.get_string("orientation"))
+    return "bottom" in edges and "top" not in edges
+
+
+class AppRow(Gtk.ListBoxRow):
+    def __init__(self, info):
+        super().__init__()
+        self.info = info
+        self.ident = info.get_id() or ""
+        self.category = category_of(info)
+        self.name = info.get_display_name() or self.ident
+        self.key = fold(self.name)
+        self.extra = fold(" ".join(filter(None, [
+            info.get_generic_name(), info.get_description(), info.get_executable(),
+            " ".join(info.get_keywords() or [])])))
+        self.score = 0
+
+        box = Gtk.Box(spacing=10)
+        image = Gtk.Image.new_from_gicon(
+            info.get_icon() or Gio.ThemedIcon.new("application-x-executable"), Gtk.IconSize.LARGE_TOOLBAR)
+        image.set_pixel_size(24)
+        box.pack_start(image, False, False, 0)
+        box.pack_start(Gtk.Label(label=self.name, xalign=0, ellipsize=Pango.EllipsizeMode.END),
+                       True, True, 0)
+        self.add(box)
+        if info.get_description():
+            self.set_tooltip_text(info.get_description())
+
+    def match(self, words):
+        """0: no match; otherwise the smaller, the better."""
+        if not words:
+            return 1
+        worst = 1
+        for word in words:
+            if self.key.startswith(word):
+                score = 1
+            elif any(part.startswith(word) for part in self.key.split()):
+                score = 2
+            elif any(part.startswith(word) for part in self.extra.split()):
+                score = 3
+            elif word in self.key:
+                score = 4
+            elif word in self.extra:
+                score = 5
+            else:
+                return 0
+            worst = max(worst, score)
+        return worst
+
+
+class Menu:
+    def __init__(self, app):
+        self.app = app
+        self.favourites = read_favourites()
+        self.category = FAVOURITES
+        self.words = []
+        self.rows = []
+
+        self.backdrop = Gtk.Window(application=app)
+        self._layer(self.backdrop, -1)
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM,
+                     GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
+            GtkLayerShell.set_anchor(self.backdrop, edge, True)
+        visual = self.backdrop.get_screen().get_rgba_visual()
+        if visual:
+            self.backdrop.set_visual(visual)
+        self.backdrop.get_style_context().add_class("mikilinux-backdrop")
+        self.backdrop.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.TOUCH_MASK)
+        self.backdrop.connect("button-press-event", lambda *_: self.hide() or True)
+        self.backdrop.connect("touch-event", lambda *_: self.hide() or True)
+
+        self.window = Gtk.Window(application=app)
+        self._layer(self.window, 0)
+        GtkLayerShell.set_keyboard_mode(self.window, GtkLayerShell.KeyboardMode.EXCLUSIVE)
+        GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.LEFT, True)
+        self.window.set_size_request(WIDTH, HEIGHT)
+        self.window.get_style_context().add_class("mikilinux-menu")
+        self.window.connect("key-press-event", self._key)
+        # Never destroyed, only hidden.
+        self.window.connect("delete-event", lambda *_: self.hide() or True)
+        self.window.add(self._content())
+
+        self.reload()
+        self.monitor = Gio.AppInfoMonitor.get()
+        self.monitor.connect("changed", self._apps_changed)
+        self.reload_id = 0
+
+    @staticmethod
+    def _layer(window, zone):
+        GtkLayerShell.init_for_window(window)
+        GtkLayerShell.set_namespace(window, "mikilinux-menu")
+        GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)
+        # -1: over the panels too; 0: in the space the panels leave.
+        GtkLayerShell.set_exclusive_zone(window, zone)
+
+    # ------------------------------------------------------------ content ---
+
+    def _content(self):
+        frame = Gtk.Frame()
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=8)
+        frame.add(outer)
+
+        self.entry = Gtk.SearchEntry(placeholder_text="Cerca un'applicazione…")
+        # "changed", not "search-changed": the latter waits 150 ms, and a
+        # quick Enter would start the wrong program.
+        self.entry.connect("changed", self._search)
+        outer.pack_start(self.entry, False, False, 0)
+
+        middle = Gtk.Box(spacing=8)
+        outer.pack_start(middle, True, True, 0)
+        self.categories = Gtk.ListBox()
+        self.categories.connect("row-selected", self._category)
+        side = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        side.set_size_request(185, -1)
+        side.add(self.categories)
+        middle.pack_start(side, False, False, 0)
+        middle.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
+
+        self.apps = Gtk.ListBox(activate_on_single_click=True)
+        self.apps.set_filter_func(self._visible)
+        self.apps.set_sort_func(self._order)
+        self.apps.connect("row-activated", lambda _, row: self._launch(row))
+        self.apps.connect("button-press-event", self._app_click)
+        empty = Gtk.Label(label="Nessun risultato", margin=24)
+        empty.get_style_context().add_class("dim-label")
+        empty.show()
+        self.apps.set_placeholder(empty)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.scroll.add(self.apps)
+        middle.pack_start(self.scroll, True, True, 0)
+
+        outer.pack_start(Gtk.Separator(), False, False, 0)
+        bottom = Gtk.Box(spacing=6)
+        bottom.get_style_context().add_class("session")
+        outer.pack_start(bottom, False, False, 0)
+        for label, icon, action, end in (
+                ("Centro di controllo", "preferences-system", self._control_center, False),
+                ("Spegni", "system-shutdown", lambda: self._session("Shutdown", None), True),
+                ("Esci", "system-log-out", lambda: self._session("Logout", GLib.Variant("(u)", (0,))), True),
+                ("Blocca", "system-lock-screen", lambda: self._spawn("mate-wayland-desktop-lock"), True)):
+            button = Gtk.Button(label=label, relief=Gtk.ReliefStyle.NONE, always_show_image=True,
+                                image=Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU))
+            button.set_can_focus(False)
+            button.connect("clicked", lambda _, act: (self.hide(), act()), action)
+            (bottom.pack_end if end else bottom.pack_start)(button, False, False, 0)
+        frame.show_all()
+        return frame
+
+    def reload(self):
+        """Reads the installed applications again."""
+        for box in (self.apps, self.categories):
+            for row in box.get_children():
+                row.destroy()
+        self.rows = []
+        for info in Gio.AppInfo.get_all():
+            if isinstance(info, Gio.DesktopAppInfo) and info.should_show() and info.get_id() not in HIDDEN:
+                row = AppRow(info)
+                self.rows.append(row)
+                self.apps.add(row)
+        self.apps.show_all()
+
+        used = {row.category for row in self.rows}
+        entries = [(FAVOURITES, "Preferiti", "starred"), (ALL, "Tutte", "view-grid")]
+        entries += [(i, label, icon) for i, label, icon, _ in CATEGORIES if i in used]
+        for ident, label, icon in entries:
+            row = Gtk.ListBoxRow(can_focus=False)
+            row.ident = ident
+            box = Gtk.Box(spacing=10)
+            box.pack_start(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU), False, False, 0)
+            box.pack_start(Gtk.Label(label=label, xalign=0), True, True, 0)
+            row.add(box)
+            self.categories.add(row)
+        self.categories.show_all()
+        self._reset()
+
+    def _apps_changed(self, *_):
+        # Installing a package changes many files: wait until it is quiet.
+        if self.reload_id:
+            GLib.source_remove(self.reload_id)
+        self.reload_id = GLib.timeout_add(1500, self._reload_when_hidden)
+
+    def _reload_when_hidden(self):
+        if self.window.get_visible():
+            return True
+        self.reload_id = 0
+        self.reload()
+        return False
+
+    # ---------------------------------------------------- list and search ---
+
+    def _visible(self, row):
+        if self.words:
+            return row.score > 0
+        if self.category == FAVOURITES:
+            return row.ident in self.favourites
+        return self.category == ALL or row.category == self.category
+
+    def _order(self, a, b):
+        if self.words:
+            left, right = (a.score, a.key), (b.score, b.key)
+        elif self.category == FAVOURITES:
+            def place(row):
+                return (self.favourites.index(row.ident) if row.ident in self.favourites else 9999, row.key)
+            left, right = place(a), place(b)
+        else:
+            left, right = a.key, b.key
+        return (left > right) - (left < right)
+
+    def _update(self):
+        for row in self.rows:
+            row.score = row.match(self.words)
+        self.apps.invalidate_filter()
+        self.apps.invalidate_sort()
+        shown = self._shown()
+        self.apps.select_row(shown[0] if shown else None)
+        self.scroll.get_vadjustment().set_value(0)
+
+    def _shown(self):
+        return sorted((r for r in self.rows if self._visible(r)), key=lambda r: r.get_index())
+
+    def _search(self, *_):
+        self.words = fold(self.entry.get_text()).split()
+        self.categories.set_opacity(0.45 if self.words else 1.0)
+        self._update()
+
+    def _category(self, _, row):
+        if row is None:
+            return
+        self.category = row.ident
+        if self.entry.get_text():
+            self.entry.set_text("")  # updates the list
+        else:
+            self._update()
+
+    def _reset(self):
+        self.entry.set_text("")
+        favourites = any(r.ident in self.favourites for r in self.rows)
+        rows = self.categories.get_children()
+        if rows:
+            wanted = rows[0 if favourites else 1]
+            self.categories.unselect_all()
+            self.categories.select_row(wanted)
+
+    def _move(self, step):
+        shown = self._shown()
+        if not shown:
+            return
+        current = self.apps.get_selected_row()
+        place = shown.index(current) + step if current in shown else 0
+        row = shown[max(0, min(place, len(shown) - 1))]
+        self.apps.select_row(row)
+        where = row.get_allocation()
+        self.scroll.get_vadjustment().clamp_page(where.y, where.y + where.height)
+
+    def _move_category(self, step):
+        rows = self.categories.get_children()
+        current = self.categories.get_selected_row()
+        place = (rows.index(current) if current in rows else 0) + step
+        self.categories.select_row(rows[place % len(rows)])
+
+    def _key(self, _, event):
+        key = Gdk.keyval_name(event.keyval)
+        if key == "Escape":
+            self.hide()
+        elif key in ("Return", "KP_Enter", "ISO_Enter"):
+            self._launch(self.apps.get_selected_row())
+        elif key in ("Down", "KP_Down"):
+            self._move(1)
+        elif key in ("Up", "KP_Up"):
+            self._move(-1)
+        elif key in ("Page_Down", "Page_Up"):
+            self._move(10 if key == "Page_Down" else -10)
+        elif key in ("Tab", "ISO_Left_Tab"):
+            self._move_category(1 if key == "Tab" else -1)
+        else:
+            # Everything else is typed into the search box.
+            if not self.entry.has_focus():
+                self.entry.grab_focus_without_selecting()
+            return False
+        return True
+
+    # ------------------------------------------------------------ actions ---
+
+    def _launch(self, row):
+        if row is None:
+            return
+        self.hide()
+        context = Gdk.Display.get_default().get_app_launch_context()
+        try:
+            row.info.launch([], context)
+        except GLib.Error as error:
+            print("mikilinux-menu: %s: %s" % (row.ident, error.message), file=sys.stderr)
+
+    @staticmethod
+    def _spawn(*command):
+        try:
+            subprocess.Popen(command, start_new_session=True)
+        except OSError as error:
+            print("mikilinux-menu: %s" % error, file=sys.stderr)
+
+    def _control_center(self):
+        self._spawn("mate-control-center")
+
+    @staticmethod
+    def _session(method, arguments):
+        """Log out / shut down: the session's own service asks and does it."""
+        def done(bus, result):
+            try:
+                bus.call_finish(result)
+            except GLib.Error as error:
+                print("mikilinux-menu: %s: %s" % (method, error.message), file=sys.stderr)
+        Gio.bus_get_sync(Gio.BusType.SESSION).call(
+            "org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager",
+            method, arguments, None, Gio.DBusCallFlags.NONE, 120000, None, done)
+
+    def _app_click(self, _, event):
+        if event.button != 3:
+            return False
+        row = self.apps.get_row_at_y(int(event.y))
+        if row is None:
+            return True
+        self.apps.select_row(row)
+        menu = Gtk.Menu()
+        favourite = row.ident in self.favourites
+        item = Gtk.MenuItem(label="Togli dai preferiti" if favourite else "Aggiungi ai preferiti")
+        item.connect("activate", lambda *_: self._toggle_favourite(row))
+        menu.append(item)
+        item = Gtk.MenuItem(label="Metti sulla scrivania")
+        item.connect("activate", lambda *_: self._to_desktop(row))
+        menu.append(item)
+        menu.show_all()
+        menu.attach_to_widget(row, None)
+        # The row's tooltip would come up over the menu.
+        row.set_has_tooltip(False)
+        menu.connect("hide", lambda *_: row.set_has_tooltip(bool(row.info.get_description())))
+        menu.popup_at_pointer(event)
+        return True
+
+    def _toggle_favourite(self, row):
+        if row.ident in self.favourites:
+            self.favourites.remove(row.ident)
+        else:
+            self.favourites.append(row.ident)
+        write_favourites(self.favourites)
+        self._update()
+
+    @staticmethod
+    def _to_desktop(row):
+        folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP)
+        source = row.info.get_filename()
+        if not folder or not source:
+            return
+        target = os.path.join(folder, os.path.basename(source))
+        try:
+            if not os.path.exists(target):
+                shutil.copyfile(source, target)
+                os.chmod(target, 0o755)
+        except OSError as error:
+            print("mikilinux-menu: %s" % error, file=sys.stderr)
+
+    # ------------------------------------------------------- show and hide ---
+
+    def show(self):
+        self._reset()
+        bottom = panel_at_bottom()
+        GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.TOP, not bottom)
+        GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.BOTTOM, bottom)
+        self.backdrop.show()
+        self.window.show()
+        self.entry.grab_focus()
+
+    def hide(self):
+        self.window.hide()
+        self.backdrop.hide()
+
+    def toggle(self):
+        if self.window.get_visible():
+            self.hide()
+        else:
+            self.show()
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
+        self.menu = None
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        if not GtkLayerShell.is_supported():
+            print("mikilinux-menu: needs a Wayland session with layer-shell.", file=sys.stderr)
+            sys.exit(1)
+        style = Gtk.CssProvider()
+        style.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.menu = Menu(self)
+        self.hold()  # stay, hidden, for the next time
+
+    def do_activate(self):
+        self.menu.toggle()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

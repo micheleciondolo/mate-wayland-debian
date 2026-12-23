@@ -84,7 +84,7 @@ On top of the upstream desktop, this repository's `mikilinux-settings`
 package sets my own taste, kept apart from upstream's files:
 
 - **Arc-Dark** theme and **Papirus-Dark** icons
-- the **fuzzel** app launcher on **Super** (or Super+Space), in matching colours
+- **Menu Mikilinux**, a small application menu with search, on **Super** (or Super+Space)
 - Arc-Dark window title bars and menus
 
 It is the first piece of **Mikilinux MATE**, a Debian-based distribution

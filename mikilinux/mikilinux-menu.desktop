@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Menu Mikilinux
+Comment=Menu delle applicazioni con la ricerca
+Exec=mikilinux-menu
+Icon=mikilinux-logo
+Categories=Utility;
+OnlyShowIn=MATE;

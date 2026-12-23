@@ -1,7 +1,7 @@
 #!/bin/sh
 # Packages Mikilinux's own defaults as mikilinux-settings_<version>_all.deb
-# in packaging/build/: the Arc-Dark theme, Papirus-Dark icons, the app
-# launcher (fuzzel) in matching colours, and Arc-Dark window title bars.
+# in packaging/build/: the Arc-Dark theme, Papirus-Dark icons, the
+# application menu (Menu Mikilinux), and Arc-Dark window title bars.
 # Kept apart from mate-wayland-desktop, so upstream's files stay as they are.
 set -eu
 
@@ -11,10 +11,13 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 
 install -Dm644 "$here/mikilinux/zz_mikilinux.gschema.override" "$root/usr/share/glib-2.0/schemas/zz_mikilinux.gschema.override"
-# Debian's fuzzel package owns /etc/xdg/fuzzel/fuzzel.ini, so Mikilinux's
-# colours live here and mikilinux-launcher passes them to fuzzel.
-install -Dm644 "$here/mikilinux/fuzzel.ini" "$root/usr/share/mikilinux/fuzzel.ini"
-install -Dm755 "$here/mikilinux/mikilinux-launcher" "$root/usr/bin/mikilinux-launcher"
+# The application menu, on the Super key. The session's rc.xml runs
+# mikilinux-launcher for that key when it exists, so that name leads here.
+install -Dm755 "$here/mikilinux/mikilinux-menu-app" "$root/usr/libexec/mikilinux/mikilinux-menu-app"
+install -Dm755 "$here/mikilinux/mikilinux-menu" "$root/usr/bin/mikilinux-menu"
+ln -s mikilinux-menu "$root/usr/bin/mikilinux-launcher"
+install -Dm644 "$here/mikilinux/mikilinux-menu.desktop" "$root/usr/share/applications/mikilinux-menu.desktop"
+install -Dm644 "$here/mikilinux/mikilinux-menu-autostart.desktop" "$root/etc/xdg/autostart/mikilinux-menu.desktop"
 # Panel settings without dragging (dragging on the panel jumps on Wayland).
 install -Dm755 "$here/mikilinux/mikilinux-pannello" "$root/usr/bin/mikilinux-pannello"
 install -Dm644 "$here/mikilinux/mikilinux-pannello.desktop" "$root/usr/share/applications/mikilinux-pannello.desktop"
@@ -48,13 +51,13 @@ Package: mikilinux-settings
 Version: $version
 Architecture: all
 Maintainer: Michele Ippoliti <micheleciondolo@users.noreply.github.com>
-Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, breeze-cursor-theme, fuzzel, python3-gi, gir1.2-gtk-3.0, pkexec | policykit-1
+Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, breeze-cursor-theme, python3-gi, gir1.2-gtk-3.0, gir1.2-gtklayershell-0.1, libglib2.0-bin, pkexec | policykit-1
 Recommends: blueman, gparted, gnome-disk-utility, x11-xserver-utils, caja-open-terminal, network-manager-applet, pavucontrol, gammastep, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor, power-profiles-daemon
 Section: x11
 Priority: optional
 Description: Mikilinux defaults for the MATE Wayland session
- Arc-Dark theme, Papirus-Dark icons, the fuzzel app launcher on the Super
- key in matching colours, Arc-Dark window title bars and a black mouse
+ Arc-Dark theme, Papirus-Dark icons, "Menu Mikilinux", an application menu
+ with search on the Super key, Arc-Dark window title bars and a black mouse
  pointer, "Pannello", a window to arrange the panel's items, and
  "Impostazioni Mikilinux" for power, touchpad and mouse.
 CONTROL

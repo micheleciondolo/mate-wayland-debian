@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Menu Mikilinux
+Exec=/usr/libexec/mikilinux/mikilinux-menu-app --gapplication-service
+OnlyShowIn=MATE;
+NoDisplay=true
