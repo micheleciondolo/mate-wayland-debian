@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'artwork/**', '.github/ISSUE_TEMPLATE/**', 'iso-mikilinux/**', '.github/workflows/mikilinux-iso.yml', '.gitignore', '.github/workflows/mate-versions.yml', '.github/workflows/menu-test.yml']
+    paths-ignore: ['**.md', 'artwork/**', '.github/ISSUE_TEMPLATE/**', 'iso-mikilinux/**', '.github/workflows/mikilinux-iso.yml', '.gitignore', '.github/workflows/mate-versions.yml', '.github/workflows/menu-test.yml', '.github/workflows/session-test.yml']
 
 permissions:
   contents: read
