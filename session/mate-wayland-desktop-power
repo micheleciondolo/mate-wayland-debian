@@ -93,25 +93,46 @@ def idle_suspend():
     return 0
 
 
+ITALIAN = {
+    "_Cancel": "_Annulla",
+    "_Log Out": "_Esci",
+    "S_uspend": "S_ospendi",
+    "_Restart": "_Riavvia",
+    "_Shut Down": "_Spegni",
+    "What would you like to do?": "Cosa vuoi fare?",
+    "Unsaved work in open applications will be lost when you log out, "
+    "restart or shut down.":
+        "Se esci, riavvii o spegni, il lavoro non salvato nelle applicazioni "
+        "aperte va perso.",
+    "Power": "Spegnimento",
+}
+
+
+def _(text):
+    italian = GLib.get_language_names()[0].startswith("it")
+    return ITALIAN.get(text, text) if italian else text
+
+
 def button():
-    """The power button was pressed: ask what to do."""
+    """Ask what to do: the power button was pressed, or Shut Down was chosen
+    in a menu."""
     choices = [
-        ("_Cancel", None),
-        ("_Log Out", ["labwc", "--exit"]),
-        ("S_uspend", ["systemctl", "suspend"]),
-        ("_Restart", ["systemctl", "reboot"]),
-        ("_Shut Down", ["systemctl", "poweroff"]),
+        (_("_Cancel"), None),
+        (_("_Log Out"), ["labwc", "--exit"]),
+        (_("S_uspend"), ["systemctl", "suspend"]),
+        (_("_Restart"), ["systemctl", "reboot"]),
+        (_("_Shut Down"), ["systemctl", "poweroff"]),
     ]
     dialog = Gtk.MessageDialog(
         message_type=Gtk.MessageType.QUESTION,
-        text="What would you like to do?")
-    dialog.format_secondary_text(
+        text=_("What would you like to do?"))
+    dialog.format_secondary_text(_(
         "Unsaved work in open applications will be lost when you log out, "
-        "restart or shut down.")
+        "restart or shut down."))
     for number, (label, _command) in enumerate(choices):
         dialog.add_button(label, number)
     dialog.set_default_response(0)
-    dialog.set_title("Power")
+    dialog.set_title(_("Power"))
     dialog.set_icon_name("system-shutdown")
     dialog.set_keep_above(True)
     dialog.connect("map-event", lambda *_: log("button: dialog shown"))

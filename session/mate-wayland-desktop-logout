@@ -47,16 +47,31 @@ def end_session():
     subprocess.call(["labwc", "--exit"])
 
 
+ITALIAN = {
+    "Log out of this system now?": "Vuoi uscire dalla sessione?",
+    "Unsaved work in open applications will be lost.":
+        "Il lavoro non salvato nelle applicazioni aperte va perso.",
+    "_Cancel": "_Annulla",
+    "_Log Out": "_Esci",
+    "Log Out": "Esci",
+}
+
+
+def _(text):
+    italian = GLib.get_language_names()[0].startswith("it")
+    return ITALIAN.get(text, text) if italian else text
+
+
 def confirm_logout():
     dialog = Gtk.MessageDialog(
         message_type=Gtk.MessageType.QUESTION,
-        text="Log out of this system now?",
+        text=_("Log out of this system now?"),
     )
-    dialog.format_secondary_text("Unsaved work in open applications will be lost.")
-    dialog.add_button("_Cancel", Gtk.ResponseType.CANCEL)
-    dialog.add_button("_Log Out", Gtk.ResponseType.OK)
+    dialog.format_secondary_text(_("Unsaved work in open applications will be lost."))
+    dialog.add_button(_("_Cancel"), Gtk.ResponseType.CANCEL)
+    dialog.add_button(_("_Log Out"), Gtk.ResponseType.OK)
     dialog.set_default_response(Gtk.ResponseType.CANCEL)
-    dialog.set_title("Log Out")
+    dialog.set_title(_("Log Out"))
     dialog.set_keep_above(True)
 
     def on_response(dlg, response):
@@ -78,7 +93,8 @@ def on_call(conn, sender, path, iface, method, params, invocation):
             GLib.idle_add(end_session)
     elif method == "Shutdown":
         invocation.return_value(None)
-        subprocess.call(["systemctl", "poweroff", "-i"])
+        # Asks first, and offers to restart or suspend instead.
+        subprocess.Popen(["mate-wayland-desktop-power", "button"])
     elif method == "Setenv":
         # mate-settings-daemon passes toolkit scaling variables this way.
         invocation.return_value(None)

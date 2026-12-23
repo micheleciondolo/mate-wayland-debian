@@ -17,7 +17,6 @@ install -Dm755 "$here/mikilinux/mikilinux-menu" "$root/usr/bin/mikilinux-menu"
 # The name a session started before this version still calls for Super.
 ln -s mikilinux-menu "$root/usr/bin/mikilinux-launcher"
 install -Dm644 "$here/mikilinux/mikilinux.layout" "$root/usr/share/mate-panel/layouts/mikilinux.layout"
-install -Dm644 "$here/artwork/mikilinux/mikilinux-menu.png" "$root/usr/share/icons/hicolor/256x256/apps/mikilinux-menu.png"
 install -Dm644 "$here/mikilinux/mikilinux-menu.desktop" "$root/usr/share/applications/mikilinux-menu.desktop"
 install -Dm644 "$here/mikilinux/mikilinux-menu-autostart.desktop" "$root/etc/xdg/autostart/mikilinux-menu.desktop"
 # Panel settings without dragging (dragging on the panel jumps on Wayland).

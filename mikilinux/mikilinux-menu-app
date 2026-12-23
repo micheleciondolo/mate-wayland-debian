@@ -237,7 +237,7 @@ class Menu:
         outer.pack_start(bottom, False, False, 0)
         for label, icon, action, end in (
                 ("Centro di controllo", "preferences-system", self._control_center, False),
-                ("Spegni", "system-shutdown", lambda: self._session("Shutdown", None), True),
+                ("Spegni…", "system-shutdown", lambda: self._spawn("mate-wayland-desktop-power", "button"), True),
                 ("Esci", "system-log-out", lambda: self._session("Logout", GLib.Variant("(u)", (0,))), True),
                 ("Blocca", "system-lock-screen", lambda: self._spawn("mate-wayland-desktop-lock"), True)):
             button = Gtk.Button(label=label, relief=Gtk.ReliefStyle.NONE, always_show_image=True,
