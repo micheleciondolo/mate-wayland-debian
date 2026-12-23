@@ -42,6 +42,7 @@ install -Dm644 "$here/artwork/mikilinux/logo-mikilinux-mate.png" "$root/usr/shar
 # when mikilinux-settings is removed.
 install -Dm644 "$here/mikilinux/gtklock-config.ini" "$root/etc/xdg/gtklock/config.ini"
 install -Dm644 "$here/mikilinux/wdisplays-hidden.desktop" "$root/usr/share/applications/network.cycles.wdisplays.desktop"
+install -Dm644 "$here/mikilinux/hidpi-launcher-hidden.desktop" "$root/usr/share/applications/hidpi-launcher.desktop"
 install -Dm644 "$here/mikilinux/lightdm-mikilinux.conf" "$root/etc/lightdm/lightdm.conf.d/60-mikilinux.conf"
 install -Dm644 "$here/mikilinux/themerc-override" "$root/etc/xdg/mate-wayland-desktop/themerc-override"
 
@@ -70,6 +71,9 @@ if [ "$1" = install ] || [ "$1" = upgrade ]; then
     dpkg-divert --package mikilinux-settings --add --rename \
         --divert /usr/share/applications/network.cycles.wdisplays.desktop.wdisplays \
         /usr/share/applications/network.cycles.wdisplays.desktop
+    dpkg-divert --package mikilinux-settings --add --rename \
+        --divert /usr/share/applications/hidpi-launcher.desktop.mate-wayland-desktop \
+        /usr/share/applications/hidpi-launcher.desktop
 fi
 PREINST
 cat > "$root/DEBIAN/postinst" <<'POSTINST'
@@ -91,6 +95,9 @@ if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
     dpkg-divert --package mikilinux-settings --remove --rename \
         --divert /usr/share/applications/network.cycles.wdisplays.desktop.wdisplays \
         /usr/share/applications/network.cycles.wdisplays.desktop
+    dpkg-divert --package mikilinux-settings --remove --rename \
+        --divert /usr/share/applications/hidpi-launcher.desktop.mate-wayland-desktop \
+        /usr/share/applications/hidpi-launcher.desktop
 fi
 POSTRM
 chmod 755 "$root/DEBIAN/preinst" "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"

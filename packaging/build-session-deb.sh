@@ -121,6 +121,9 @@ Description: MATE desktop on Wayland, using the labwc compositor
  Session entry, labwc configuration, panel layout and a Log Out helper that
  together run the MATE desktop as a Wayland session.
 CONTROL
+# Mikilinux brings its own application menu, so with it fuzzel is not needed.
+# (Changed here, not in the line above, to keep merging with upstream easy.)
+sed -i '/^Depends:/s/ fuzzel,/ fuzzel | mikilinux-settings,/' "$root/DEBIAN/control"
 cat > "$root/DEBIAN/conffiles" <<CONF
 /etc/xdg/mate-wayland-desktop/rc.xml
 /etc/xdg/mate-wayland-desktop/environment
