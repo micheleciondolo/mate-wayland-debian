@@ -18,4 +18,18 @@ click 900 500; sleep 1
 caja --no-desktop /usr & mate-terminal & mate-appearance-properties & mate-control-center &
 sleep 12; wlrctl toplevel list > $T/windows; grim $T/5-windows.png
 pids > $T/pids2
+for w in caja mate-terminal mate-appearance-properties mate-control-center; do wlrctl toplevel close "app_id:$w"; done
+mikilinux-impostazioni & mikilinux-pannello &
+sleep 6; wlrctl toplevel list > $T/windows2; grim $T/6-mikilinux.png
+wlrctl toplevel close "title:Mikilinux Settings"; wlrctl toplevel close "title:Panel – Mikilinux"; sleep 1
+# The menu's button moved to the right end of the panel at the bottom: the
+# menu has to follow it there.
+for o in $(gsettings get org.mate.panel object-id-list | tr -d "[],'"); do
+    s=org.mate.panel.object:/org/mate/panel/objects/$o/
+    gsettings get $s launcher-location | grep -q mikilinux-menu || continue
+    gsettings set $s toplevel-id bottom; gsettings set $s pack-type end; gsettings set $s pack-index 1
+done
+sleep 1; mate-panel --replace >/dev/null 2>&1 &
+sleep 8; grim $T/7-moved.png
+wtype -k Super_L; sleep 2; grim $T/8-menu-moved.png
 labwc --exit

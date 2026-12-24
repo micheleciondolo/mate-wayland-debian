@@ -8,7 +8,7 @@ the panel down. It stays running, hidden, and opens at once when asked:
 /usr/bin/mikilinux-menu (the Super key, or its button on the panel) activates
 it over D-Bus; activating it while it is open closes it.
 
-Two gtk-layer-shell surfaces: the menu, in the corner next to the panel, and
+Two gtk-layer-shell surfaces: the menu, next to its button on the panel, and
 under it a transparent one over the whole screen, so that a click anywhere
 outside closes the menu. Colours and icons are those of the GTK theme.
 Favourites: ~/.config/mikilinux/menu.json.
@@ -32,20 +32,26 @@ APP_ID = "org.mikilinux.Menu"
 CONFIG = os.path.join(GLib.get_user_config_dir(), "mikilinux", "menu.json")
 WIDTH, HEIGHT = 540, 520
 
+
+def _(italian, english):
+    """The text in the system's language: Italian, or English for all others."""
+    return italian if GLib.get_language_names()[0].startswith("it") else english
+
+
 FAVOURITES, ALL = "favourites", "all"
 CATEGORIES = [
     # id, label, icon, desktop-entry categories; the first match counts
-    ("settings", "Impostazioni", "preferences-desktop", {"Settings", "DesktopSettings", "HardwareSettings"}),
+    ("settings", _("Impostazioni", "Settings"), "preferences-desktop", {"Settings", "DesktopSettings", "HardwareSettings"}),
     ("internet", "Internet", "applications-internet", {"Network", "WebBrowser", "Email"}),
-    ("office", "Ufficio", "applications-office", {"Office"}),
-    ("graphics", "Grafica", "applications-graphics", {"Graphics"}),
-    ("media", "Audio e video", "applications-multimedia", {"AudioVideo", "Audio", "Video"}),
-    ("games", "Giochi", "applications-games", {"Game"}),
-    ("development", "Programmazione", "applications-development", {"Development"}),
-    ("education", "Istruzione e scienza", "applications-science", {"Education", "Science"}),
-    ("system", "Sistema", "applications-system", {"System"}),
-    ("accessories", "Accessori", "applications-accessories", {"Utility"}),
-    ("other", "Altro", "applications-other", set()),
+    ("office", _("Ufficio", "Office"), "applications-office", {"Office"}),
+    ("graphics", _("Grafica", "Graphics"), "applications-graphics", {"Graphics"}),
+    ("media", _("Audio e video", "Sound and video"), "applications-multimedia", {"AudioVideo", "Audio", "Video"}),
+    ("games", _("Giochi", "Games"), "applications-games", {"Game"}),
+    ("development", _("Programmazione", "Programming"), "applications-development", {"Development"}),
+    ("education", _("Istruzione e scienza", "Education and science"), "applications-science", {"Education", "Science"}),
+    ("system", _("Sistema", "System"), "applications-system", {"System"}),
+    ("accessories", _("Accessori", "Accessories"), "applications-accessories", {"Utility"}),
+    ("other", _("Altro", "Other"), "applications-other", set()),
 ]
 DEFAULT_FAVOURITES = ["librewolf.desktop", "caja-browser.desktop", "mate-terminal.desktop",
                       "mikilinux-impostazioni.desktop", "matecc.desktop"]
@@ -73,7 +79,7 @@ def fold(text):
 
 def category_of(info):
     have = set((info.get_categories() or "").split(";"))
-    for ident, _, _, wanted in CATEGORIES:
+    for ident, _label, _icon, wanted in CATEGORIES:
         if have & wanted:
             return ident
     return "other"
@@ -96,18 +102,91 @@ def write_favourites(ids):
     os.replace(temporary, CONFIG)
 
 
-def panel_at_bottom():
-    """True when the only panels are at the bottom of the screen."""
+def read_panels():
+    """(panels, button): the panels as [(edge, thickness)], and where the
+    menu's button is as (edge, zone, distance), the distance being an estimate
+    in pixels from the start of the panel (from its end in the zone "end").
+    The button is None when no panel has one."""
     source = Gio.SettingsSchemaSource.get_default()
-    if not (source and source.lookup("org.mate.panel", True)
-            and source.lookup("org.mate.panel.toplevel", True)):
-        return False
-    edges = []
-    for name in Gio.Settings.new("org.mate.panel").get_strv("toplevel-id-list"):
+    for schema in ("org.mate.panel", "org.mate.panel.toplevel", "org.mate.panel.object"):
+        if not (source and source.lookup(schema, True)):
+            return [("top", 24)], None
+    panel = Gio.Settings.new("org.mate.panel")
+    toplevels = {}
+    for name in panel.get_strv("toplevel-id-list"):
         toplevel = Gio.Settings.new_with_path(
             "org.mate.panel.toplevel", "/org/mate/panel/toplevels/%s/" % name)
-        edges.append(toplevel.get_string("orientation"))
-    return "bottom" in edges and "top" not in edges
+        toplevels[name] = (toplevel.get_string("orientation"), toplevel.get_int("size"))
+    button = None
+    for name in panel.get_strv("object-id-list"):
+        thing = Gio.Settings.new_with_path(
+            "org.mate.panel.object", "/org/mate/panel/objects/%s/" % name)
+        where = toplevels.get(thing.get_string("toplevel-id"))
+        if where and thing.get_string("object-type") == "launcher" \
+                and starts_menu(thing.get_string("launcher-location")):
+            distance = thing.get_int("pack-index") * where[1]
+            button = (where[0], thing.get_string("pack-type"),
+                      max(distance, thing.get_int("position")))
+            break
+    return list(toplevels.values()), button
+
+
+def starts_menu(location):
+    """True for a panel launcher that opens this menu, also one made by hand."""
+    if os.path.basename(location) == "mikilinux-menu.desktop":
+        return True
+    path = location.replace("file://", "", 1)
+    if not os.path.isabs(path):
+        path = os.path.join(GLib.get_user_config_dir(), "mate", "panel2.d", "default", "launchers", path)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return any(line.startswith("Exec=") and ("mikilinux-menu" in line or "mikilinux-launcher" in line)
+                       for line in handle)
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def place(width, height, panels, button, pointer, last):
+    """Where the menu goes, on a screen of width x height: next to its button,
+    away from the panel, towards the side with more room.
+
+    pointer: the mouse, when the button was clicked (else None); last: what
+    this returned as second value for the latest click. Returns ({edge:
+    margin} for the two edges to hold on to, (button, middle of the button))."""
+    thickness = {}
+    for edge, size in panels:
+        thickness[edge] = thickness.get(edge, 0) + size
+    edge = middle = None
+    if pointer:
+        x, y = pointer
+        away = {"top": y, "bottom": height - y, "left": x, "right": width - x}
+        near = [e for e in thickness if away[e] <= thickness[e]]
+        if button and button[0] in near:
+            near = [button[0]]
+        if near:
+            edge = near[0]
+            middle = x if edge in ("top", "bottom") else y
+    clicked = middle is not None
+    if not clicked and last and last[0] == button:
+        middle = last[1]
+    if edge is None:
+        edge = button[0] if button else ("top" if "top" in thickness or not thickness else panels[0][0])
+    level = edge in ("top", "bottom")
+    length, menu = (width, WIDTH) if level else (height, HEIGHT)
+    half = thickness.get(edge, 24) / 2
+    if middle is None:
+        zone, distance = button[1:] if button else ("start", 0)
+        middle = {"end": length - distance - half, "center": length / 2}.get(zone, distance + half)
+    first, second = ("left", "right") if level else ("top", "bottom")
+    # Margins count from the space the panels leave.
+    if middle <= length / 2:
+        side, margin = first, middle - half
+    else:
+        side, margin = second, length - middle - half
+    margin = max(0, min(margin, length - menu)) - thickness.get(side, 0)
+    # The first thing on a panel: flush with the corner.
+    margin = 0 if margin < half else round(margin)
+    return {edge: 0, side: margin}, ((button, middle) if clicked else last)
 
 
 class AppRow(Gtk.ListBoxRow):
@@ -182,11 +261,12 @@ class Menu:
         self.backdrop.connect("button-press-event", self._outside_pressed)
         self.backdrop.connect("button-release-event", self._outside_released)
         self.backdrop.connect("touch-event", self._outside_touched)
+        self.waiting = 0       # timer: the menu is about to appear
+        self.last_click = None
 
         self.window = Gtk.Window(application=app)
         self._layer(self.window, 0)
         GtkLayerShell.set_keyboard_mode(self.window, GtkLayerShell.KeyboardMode.EXCLUSIVE)
-        GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.LEFT, True)
         self.window.set_size_request(WIDTH, HEIGHT)
         self.window.get_style_context().add_class("mikilinux-menu")
         self.window.connect("key-press-event", self._key)
@@ -229,7 +309,7 @@ class Menu:
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=8)
         frame.add(outer)
 
-        self.entry = Gtk.SearchEntry(placeholder_text="Cerca un'applicazione…")
+        self.entry = Gtk.SearchEntry(placeholder_text=_("Cerca un'applicazione…", "Search for an application…"))
         # "changed", not "search-changed": the latter waits 150 ms, and a
         # quick Enter would start the wrong program.
         self.entry.connect("changed", self._search)
@@ -248,7 +328,7 @@ class Menu:
         self.apps.set_sort_func(self._order)
         self.apps.connect("row-activated", lambda _, row: self._launch(row))
         self.apps.connect("button-press-event", self._app_click)
-        empty = Gtk.Label(label="Nessun risultato", margin=24)
+        empty = Gtk.Label(label=_("Nessun risultato", "Nothing found"), margin=24)
         empty.get_style_context().add_class("dim-label")
         empty.show()
         self.apps.set_placeholder(empty)
@@ -261,10 +341,10 @@ class Menu:
         bottom.get_style_context().add_class("session")
         outer.pack_start(bottom, False, False, 0)
         for label, icon, action, end in (
-                ("Centro di controllo", "preferences-system", self._control_center, False),
-                ("Spegni…", "system-shutdown", lambda: self._spawn("mate-wayland-desktop-power", "button"), True),
-                ("Esci", "system-log-out", lambda: self._session("Logout", GLib.Variant("(u)", (0,))), True),
-                ("Blocca", "system-lock-screen", lambda: self._spawn("mate-wayland-desktop-lock"), True)):
+                (_("Centro di controllo", "Control Center"), "preferences-system", self._control_center, False),
+                (_("Spegni…", "Shut down…"), "system-shutdown", lambda: self._spawn("mate-wayland-desktop-power", "button"), True),
+                (_("Esci", "Log out"), "system-log-out", lambda: self._session("Logout", GLib.Variant("(u)", (0,))), True),
+                (_("Blocca", "Lock"), "system-lock-screen", lambda: self._spawn("mate-wayland-desktop-lock"), True)):
             button = Gtk.Button(label=label, relief=Gtk.ReliefStyle.NONE, always_show_image=True,
                                 image=Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU))
             button.set_can_focus(False)
@@ -287,8 +367,8 @@ class Menu:
         self.apps.show_all()
 
         used = {row.category for row in self.rows}
-        entries = [(FAVOURITES, "Preferiti", "starred"), (ALL, "Tutte", "view-grid")]
-        entries += [(i, label, icon) for i, label, icon, _ in CATEGORIES if i in used]
+        entries = [(FAVOURITES, _("Preferiti", "Favourites"), "starred"), (ALL, _("Tutte", "All"), "view-grid")]
+        entries += [(i, label, icon) for i, label, icon, _wanted in CATEGORIES if i in used]
         for ident, label, icon in entries:
             button = Gtk.Button(relief=Gtk.ReliefStyle.NONE, can_focus=False)
             button.ident = ident
@@ -437,7 +517,7 @@ class Menu:
             "org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager",
             method, arguments, None, Gio.DBusCallFlags.NONE, 120000, None, done)
 
-    def _app_click(self, _, event):
+    def _app_click(self, _list, event):
         if event.button != 3:
             return False
         row = self.apps.get_row_at_y(int(event.y))
@@ -446,10 +526,10 @@ class Menu:
         self.apps.select_row(row)
         menu = Gtk.Menu()
         favourite = row.ident in self.favourites
-        item = Gtk.MenuItem(label="Togli dai preferiti" if favourite else "Aggiungi ai preferiti")
+        item = Gtk.MenuItem(label=_("Togli dai preferiti", "Remove from favourites") if favourite else _("Aggiungi ai preferiti", "Add to favourites"))
         item.connect("activate", lambda *_: self._toggle_favourite(row))
         menu.append(item)
-        item = Gtk.MenuItem(label="Metti sulla scrivania")
+        item = Gtk.MenuItem(label=_("Metti sulla scrivania", "Put on the desktop"))
         item.connect("activate", lambda *_: self._to_desktop(row))
         menu.append(item)
         menu.show_all()
@@ -484,24 +564,59 @@ class Menu:
 
     # ------------------------------------------------------- show and hide ---
 
-    def show(self):
+    def show(self, by_button):
+        """The transparent window first: Wayland tells where the mouse is only
+        when it is over a window of ours, and the menu has to come up at the
+        button that was clicked."""
         self._reset()
-        bottom = panel_at_bottom()
-        GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.TOP, not bottom)
-        GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.BOTTOM, bottom)
         self.backdrop.show()
+        self.tries = 30 if by_button else 0
+        self.waiting = GLib.timeout_add(10, self._find_pointer)
+
+    def _find_pointer(self):
+        pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+        window, x, y = pointer.get_window_at_position() if pointer and self.tries else (None, 0, 0)
+        if window is not None and window.get_toplevel() == self.backdrop.get_window():
+            self._appear((x, y))
+            return False
+        self.tries -= 1
+        if self.tries > 0:
+            return True
+        self._appear(None)
+        return False
+
+    def _appear(self, pointer):
+        self.waiting = 0
+        monitor = Gdk.Display.get_default().get_monitor_at_window(self.backdrop.get_window())
+        screen = monitor.get_geometry()
+        try:
+            panels, button = read_panels()
+            margins, self.last_click = place(screen.width, screen.height, panels, button,
+                                             pointer, self.last_click)
+        except Exception as error:  # a menu in the corner is better than none
+            print("mikilinux-menu: %s" % error, file=sys.stderr)
+            margins = {"top": 0, "left": 0}
+        GtkLayerShell.set_monitor(self.window, monitor)
+        for name in ("top", "bottom", "left", "right"):
+            edge = getattr(GtkLayerShell.Edge, name.upper())
+            GtkLayerShell.set_anchor(self.window, edge, name in margins)
+            GtkLayerShell.set_margin(self.window, edge, margins.get(name, 0))
         self.window.show()
         self.entry.grab_focus()
+        return False
 
     def hide(self):
+        if self.waiting:
+            GLib.source_remove(self.waiting)
+            self.waiting = 0
         self.window.hide()
         self.backdrop.hide()
 
-    def toggle(self):
-        if self.window.get_visible():
+    def toggle(self, by_button=True):
+        if self.backdrop.get_visible():
             self.hide()
         else:
-            self.show()
+            self.show(by_button)
 
 
 class App(Gtk.Application):
@@ -519,6 +634,10 @@ class App(Gtk.Application):
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.menu = Menu(self)
+        # "mikilinux-menu super": the key, not the button on the panel.
+        action = Gio.SimpleAction.new("super", None)
+        action.connect("activate", lambda *_: self.menu.toggle(by_button=False))
+        self.add_action(action)
         self.hold()  # stay, hidden, for the next time
 
     def do_activate(self):

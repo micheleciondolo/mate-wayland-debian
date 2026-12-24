@@ -31,9 +31,8 @@ def picture(name):
         return Image.new("RGB", (1280, 720))
 
 
-def changed(a, b):
+def changed(a, b, box=(0, 40, 520, 500)):
     """How much of the menu's area (top left) differs, from 0 to 1."""
-    box = (0, 40, 520, 500)
     diff = ImageChops.difference(picture(a).crop(box), picture(b).crop(box)).convert("L")
     return sum(diff.point(lambda v: 255 if v > 12 else 0).histogram()[128:]) / (520 * 460)
 
@@ -57,6 +56,12 @@ windows = read("windows").lower()
 print(windows)
 for name in "caja", "terminal", "appearance", "control-center":
     check(name in windows, "window opens: " + name)
+windows = read("windows2").lower()
+for name in "mikilinux settings", "panel – mikilinux":
+    check(name in windows, "window opens: " + name)
+moved = changed("7-moved.png", "8-menu-moved.png", (760, 200, 1280, 660))
+print("menu: %.2f at the bottom right" % moved)
+check(moved > 0.1, "the menu follows its button")
 
 files = sorted(glob.glob(os.path.join(work, "*.png")))
 sheet = Image.new("RGB", (1280, 360 * ((len(files) + 1) // 2)))

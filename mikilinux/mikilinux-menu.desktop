@@ -1,7 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Menu Mikilinux
-Comment=Menu delle applicazioni con la ricerca
+Name=Mikilinux Menu
+Name[it]=Menu Mikilinux
+Comment=Application menu with search
+Comment[it]=Menu delle applicazioni con la ricerca
 Exec=mikilinux-menu
 Icon=start-here
 Categories=Utility;

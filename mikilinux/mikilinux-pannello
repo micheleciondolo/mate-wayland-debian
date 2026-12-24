@@ -9,7 +9,7 @@ them, set the panel height and, for items on the left, the position in
 pixels from the left edge.
 
 Everything is read from and written to mate-panel's own settings
-(org.mate.panel and its per-object schemas); "Applica" writes them and
+(org.mate.panel and its per-object schemas); _("Applica", "Apply") writes them and
 restarts the panel so it lays itself out again.
 """
 
@@ -24,6 +24,12 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Pango", "1.0")
 from gi.repository import Gio, GLib, Gtk, Pango  # noqa: E402
 
+
+def _(italian, english):
+    """The text in the system's language: Italian, or English for all others."""
+    return italian if GLib.get_language_names()[0].startswith("it") else english
+
+
 PANEL_SCHEMA = "org.mate.panel"
 OBJECT_SCHEMA = "org.mate.panel.object"
 TOPLEVEL_SCHEMA = "org.mate.panel.toplevel"
@@ -32,23 +38,23 @@ TOPLEVEL_PATH = "/org/mate/panel/toplevels/%s/"
 APPLETS_DIR = os.environ.get("MATE_PANEL_APPLETS_DIR", "/usr/share/mate-panel/applets")
 
 ZONES = ("start", "center", "end")
-ZONE_NAMES = {"start": "Sinistra", "center": "Centro", "end": "Destra"}
+ZONE_NAMES = {"start": _("Sinistra", "Left"), "center": _("Centro", "Centre"), "end": _("Destra", "Right")}
 
 OTHER_OBJECTS = [
     # (title, icon, object-type, action-type)
-    ("Barra dei menu (Applicazioni, Risorse, Sistema)", "start-here", "menu-bar", None),
-    ("Menu principale (un solo pulsante)", "start-here", "menu", None),
-    ("Separatore", "list-remove-symbolic", "separator", None),
-    ("Blocca schermo", "system-lock-screen", "action", "lock"),
-    ("Esci", "system-log-out", "action", "logout"),
-    ("Spegni", "system-shutdown", "action", "shutdown"),
-    ("Mostra desktop (pulsante)", "user-desktop", "action", "none"),
+    (_("Barra dei menu (Applicazioni, Risorse, Sistema)", "Menu bar (Applications, Places, System)"), "start-here", "menu-bar", None),
+    (_("Menu principale (un solo pulsante)", "Main menu (a single button)"), "start-here", "menu", None),
+    (_("Separatore", "Separator"), "list-remove-symbolic", "separator", None),
+    (_("Blocca schermo", "Lock screen"), "system-lock-screen", "action", "lock"),
+    (_("Esci", "Log out"), "system-log-out", "action", "logout"),
+    (_("Spegni", "Shut down"), "system-shutdown", "action", "shutdown"),
+    (_("Mostra desktop (pulsante)", "Show desktop (button)"), "user-desktop", "action", "none"),
 ]
 ACTION_NAMES = {
-    "lock": "Blocca schermo", "logout": "Esci", "shutdown": "Spegni",
-    "run": "Esegui applicazione", "search": "Cerca file",
-    "force-quit": "Forza chiusura", "connect-server": "Connetti al server",
-    "screenshot": "Cattura schermo", "none": "Azione",
+    "lock": _("Blocca schermo", "Lock screen"), "logout": _("Esci", "Log out"), "shutdown": _("Spegni", "Shut down"),
+    "run": _("Esegui applicazione", "Run application"), "search": _("Cerca file", "Search for files"),
+    "force-quit": _("Forza chiusura", "Force quit"), "connect-server": _("Connetti al server", "Connect to server"),
+    "screenshot": _("Cattura schermo", "Take screenshot"), "none": _("Azione", "Action"),
 }
 
 
@@ -131,16 +137,16 @@ class Item:
             return info["name"] if info else iid.split("::")[-1]
         if kind == "launcher":
             app = launcher_app(self.values.get("launcher-location", ""))
-            return "Lanciatore: " + (app.get_display_name() if app else
+            return _("Lanciatore: ", "Launcher: ") + (app.get_display_name() if app else
                                      os.path.basename(self.values.get("launcher-location", "?")))
         if kind == "menu-bar":
-            return "Barra dei menu"
+            return _("Barra dei menu", "Menu bar")
         if kind == "menu":
-            return "Menu principale"
+            return _("Menu principale", "Main menu")
         if kind == "separator":
-            return "Separatore"
+            return _("Separatore", "Separator")
         if kind == "action":
-            return ACTION_NAMES.get(self.values.get("action-type", "none"), "Azione")
+            return ACTION_NAMES.get(self.values.get("action-type", "none"), _("Azione", "Action"))
         return kind or "?"
 
     def icon(self, catalog):
@@ -295,10 +301,10 @@ class AddDialog(Gtk.Dialog):
     """Choose something to add: an applet, a launcher or another object."""
 
     def __init__(self, parent, catalog):
-        super().__init__(title="Aggiungi al pannello", transient_for=parent, modal=True)
+        super().__init__(title=_("Aggiungi al pannello", "Add to the panel"), transient_for=parent, modal=True)
         self.set_default_size(520, 560)
-        self.add_button("Annulla", Gtk.ResponseType.CANCEL)
-        self.add_button("Aggiungi", Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+        self.add_button(_("Annulla", "Cancel"), Gtk.ResponseType.CANCEL)
+        self.add_button(_("Aggiungi", "Add"), Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
         self.choice = None
 
         notebook = Gtk.Notebook()
@@ -310,7 +316,7 @@ class AddDialog(Gtk.Dialog):
         rows = sorted(catalog.items(), key=lambda kv: (not kv[1]["wayland"], kv[1]["name"].lower()))
         for iid, info in rows:
             row = self._row(info["icon"], info["name"],
-                            info["description"] if info["wayland"] else "Solo X11: non funziona su Wayland")
+                            info["description"] if info["wayland"] else _("Solo X11: non funziona su Wayland", "X11 only: does not work on Wayland"))
             row.value = {"object-type": "applet", "applet-iid": iid}
             row.set_sensitive(info["wayland"])
             self.applets.add(row)
@@ -318,7 +324,7 @@ class AddDialog(Gtk.Dialog):
 
         # Launchers: every application in the menu, with a search box.
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        search = Gtk.SearchEntry(placeholder_text="Cerca un'applicazione…")
+        search = Gtk.SearchEntry(placeholder_text=_("Cerca un'applicazione…", "Search for an application…"))
         box.pack_start(search, False, False, 6)
         self.launchers = Gtk.ListBox()
         apps = [a for a in Gio.AppInfo.get_all() if a.should_show()]
@@ -334,7 +340,7 @@ class AddDialog(Gtk.Dialog):
             lambda row: search.get_text().lower() in row.search_text)
         search.connect("search-changed", lambda *_: self.launchers.invalidate_filter())
         box.pack_start(self._scrolled(self.launchers), True, True, 0)
-        notebook.append_page(box, Gtk.Label(label="Lanciatore"))
+        notebook.append_page(box, Gtk.Label(label=_("Lanciatore", "Launcher")))
 
         # Everything else mate-panel can hold.
         self.others = Gtk.ListBox()
@@ -344,7 +350,7 @@ class AddDialog(Gtk.Dialog):
             if action:
                 row.value["action-type"] = action
             self.others.add(row)
-        notebook.append_page(self._scrolled(self.others), Gtk.Label(label="Altro"))
+        notebook.append_page(self._scrolled(self.others), Gtk.Label(label=_("Altro", "Other")))
 
         self.notebook = notebook
         for lb in (self.applets, self.launchers, self.others):
@@ -383,7 +389,7 @@ class AddDialog(Gtk.Dialog):
 
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Pannello – Mikilinux")
+        super().__init__(application=app, title=_("Pannello – Mikilinux", "Panel – Mikilinux"))
         self.set_default_size(820, 520)
         self.set_icon_name("mate-panel")
         self.catalog = load_applet_catalog()
@@ -396,12 +402,12 @@ class Window(Gtk.ApplicationWindow):
 
         # Which panel, and its height.
         top = Gtk.Box(spacing=8)
-        top.pack_start(Gtk.Label(label="Pannello:"), False, False, 0)
+        top.pack_start(Gtk.Label(label=_("Pannello:", "Panel:")), False, False, 0)
         self.panel_combo = Gtk.ComboBoxText()
         for t in self.model.toplevels:
             self.panel_combo.append(t, self._panel_name(t))
         top.pack_start(self.panel_combo, False, False, 0)
-        top.pack_start(Gtk.Label(label="   Altezza (px):"), False, False, 0)
+        top.pack_start(Gtk.Label(label=_("   Altezza (px):", "   Height (px):")), False, False, 0)
         self.height = Gtk.SpinButton.new_with_range(16, 128, 1)
         top.pack_start(self.height, False, False, 0)
         outer.pack_start(top, False, False, 0)
@@ -421,30 +427,35 @@ class Window(Gtk.ApplicationWindow):
             cols.pack_start(frame, True, True, 0)
             self.lists[zone] = lb
         outer.pack_start(cols, True, True, 0)
-        hint = Gtk.Label(xalign=0, label="In ogni colonna gli elementi sono in ordine dal più a sinistra "
-                                          "(in alto) al più a destra (in basso).")
+        hint = Gtk.Label(xalign=0, label=_(
+            "In ogni colonna gli elementi sono in ordine dal più a sinistra (in alto) al più a destra (in basso).",
+            "In each column the items go from the leftmost (top) to the rightmost (bottom)."))
         hint.get_style_context().add_class("dim-label")
         outer.pack_start(hint, False, False, 0)
 
         # Actions on the selected item.
         tools = Gtk.Box(spacing=6)
-        self.btn_up = self._button("go-up-symbolic", "Sposta su (più a sinistra)", self._move, -1)
-        self.btn_down = self._button("go-down-symbolic", "Sposta giù (più a destra)", self._move, 1)
-        self.btn_left = self._button("go-previous-symbolic", "Aggancia alla zona a sinistra", self._zone, -1)
-        self.btn_right = self._button("go-next-symbolic", "Aggancia alla zona a destra", self._zone, 1)
-        self.btn_remove = self._button("list-remove-symbolic", "Togli dal pannello", self._remove)
+        self.btn_up = self._button("go-up-symbolic", _("Sposta su (più a sinistra)", "Move up (further left)"), self._move, -1)
+        self.btn_down = self._button("go-down-symbolic", _("Sposta giù (più a destra)", "Move down (further right)"), self._move, 1)
+        self.btn_left = self._button("go-previous-symbolic", _("Aggancia alla zona a sinistra", "Move to the zone on the left"), self._zone, -1)
+        self.btn_right = self._button("go-next-symbolic", _("Aggancia alla zona a destra", "Move to the zone on the right"), self._zone, 1)
+        self.btn_remove = self._button("list-remove-symbolic", _("Togli dal pannello", "Remove from the panel"), self._remove)
         for b in (self.btn_up, self.btn_down, self.btn_left, self.btn_right, self.btn_remove):
             tools.pack_start(b, False, False, 0)
-        tools.pack_start(Gtk.Label(label="   Posizione dal bordo sinistro (px):"), False, False, 0)
+        tools.pack_start(Gtk.Label(label=_("   Posizione dal bordo sinistro (px):", "   Distance from the left edge (px):")), False, False, 0)
         self.position = Gtk.SpinButton.new_with_range(0, 8000, 1)
         self.position.set_tooltip_text(
-            "0 = attaccato all'elemento precedente.\n"
-            "Un numero più grande lo sposta a quel pixel dal bordo sinistro\n"
-            "(se non si sovrappone all'elemento prima).\n"
-            "Solo per gli elementi a sinistra.")
+            _("0 = attaccato all'elemento precedente.\n"
+              "Un numero più grande lo sposta a quel pixel dal bordo sinistro\n"
+              "(se non si sovrappone all'elemento prima).\n"
+              "Solo per gli elementi a sinistra.",
+              "0 = right after the previous item.\n"
+              "A larger number moves it to that pixel from the left edge\n"
+              "(if it does not cover the item before it).\n"
+              "Only for items on the left."))
         self.position.connect("value-changed", self._position_changed)
         tools.pack_start(self.position, False, False, 0)
-        add = Gtk.Button.new_with_label("Aggiungi…")
+        add = Gtk.Button.new_with_label(_("Aggiungi…", "Add…"))
         add.connect("clicked", self._add)
         tools.pack_end(add, False, False, 0)
         outer.pack_start(tools, False, False, 0)
@@ -454,9 +465,9 @@ class Window(Gtk.ApplicationWindow):
         self.status = Gtk.Label(xalign=0)
         self.status.get_style_context().add_class("dim-label")
         bottom.pack_start(self.status, True, True, 0)
-        close = Gtk.Button.new_with_label("Chiudi")
+        close = Gtk.Button.new_with_label(_("Chiudi", "Close"))
         close.connect("clicked", lambda *_: self.close())
-        apply = Gtk.Button.new_with_label("Applica")
+        apply = Gtk.Button.new_with_label(_("Applica", "Apply"))
         apply.get_style_context().add_class("suggested-action")
         apply.connect("clicked", self._apply)
         bottom.pack_end(apply, False, False, 0)
@@ -475,7 +486,7 @@ class Window(Gtk.ApplicationWindow):
             orient = toplevel_settings(tid).get_string("orientation")
         except GLib.Error:
             orient = ""
-        names = {"top": "in alto", "bottom": "in basso", "left": "a sinistra", "right": "a destra"}
+        names = {"top": _("in alto", "top"), "bottom": _("in basso", "bottom"), "left": _("a sinistra", "left"), "right": _("a destra", "right")}
         return "%s (%s)" % (tid, names.get(orient, orient)) if orient else tid
 
     def _button(self, icon, tip, handler, *args):
@@ -495,7 +506,7 @@ class Window(Gtk.ApplicationWindow):
                 return zone, row.item
         return None, None
 
-    def _changed(self, text="Modifiche non ancora applicate."):
+    def _changed(self, text=_("Modifiche non ancora applicate.", "Changes not applied yet.")):
         self.dirty = True
         self.status.set_text(text)
 
@@ -624,20 +635,20 @@ class Window(Gtk.ApplicationWindow):
         dialog.destroy()
         if response != Gtk.ResponseType.OK or value is None:
             return
-        zone, _ = self._selected()
+        zone, _item = self._selected()
         item = self.model.add(self.toplevel, zone or "start", value)
         self._changed()
         self._refresh(keep=item)
 
-    def _apply(self, *_):
+    def _apply(self, *_args):
         try:
             self.model.save()
         except GLib.Error as err:
-            self.status.set_text("Errore: " + err.message)
+            self.status.set_text(_("Errore: ", "Error: ") + err.message)
             return
         restart_panel()
         self.dirty = False
-        self.status.set_text("Applicato: il pannello si sta ridisegnando.")
+        self.status.set_text(_("Applicato: il pannello si sta ridisegnando.", "Applied: the panel is being drawn again."))
 
 
 class App(Gtk.Application):

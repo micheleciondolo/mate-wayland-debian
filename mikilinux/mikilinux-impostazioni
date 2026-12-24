@@ -32,6 +32,12 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
+
+def _(italian, english):
+    """The text in the system's language: Italian, or English for all others."""
+    return italian if GLib.get_language_names()[0].startswith("it") else english
+
+
 CONFIG = os.path.join(GLib.get_user_config_dir(), "mate-wayland-desktop")
 IDLE_CONF = os.path.join(CONFIG, "idle.conf")
 INPUT_XML = os.path.join(CONFIG, "input.xml")
@@ -39,10 +45,10 @@ RUNTIME = os.path.join(GLib.get_user_runtime_dir(), "mate-wayland-desktop", "lab
 
 IDLE_KEYS = [
     # key, label, default minutes
-    ("LOCK_MINUTES", "Blocca lo schermo dopo", 10),
-    ("SCREEN_OFF_MINUTES", "Spegni lo schermo dopo", 15),
-    ("SUSPEND_BATTERY_MINUTES", "Sospendi a batteria dopo", 0),
-    ("SUSPEND_AC_MINUTES", "Sospendi con l'alimentatore dopo", 0),
+    ("LOCK_MINUTES", _("Blocca lo schermo dopo", "Lock the screen after"), 10),
+    ("SCREEN_OFF_MINUTES", _("Spegni lo schermo dopo", "Turn the screen off after"), 15),
+    ("SUSPEND_BATTERY_MINUTES", _("Sospendi a batteria dopo", "Sleep on battery after"), 0),
+    ("SUSPEND_AC_MINUTES", _("Sospendi con l'alimentatore dopo", "Sleep when plugged in after"), 0),
 ]
 
 INPUT_DEFAULTS = {
@@ -54,11 +60,11 @@ INPUT_DEFAULTS = {
 # ------------------------------------------------------------- settings ---
 
 def read_idle():
-    values = {key: default for key, _, default in IDLE_KEYS}
+    values = {key: default for key, _label, default in IDLE_KEYS}
     try:
         with open(IDLE_CONF, encoding="utf-8") as handle:
             for line in handle:
-                key, _, value = line.strip().partition("=")
+                key, _sep, value = line.strip().partition("=")
                 if key in values and value.isdigit():
                     values[key] = int(value)
     except OSError:
@@ -69,7 +75,7 @@ def read_idle():
 def write_idle(values):
     os.makedirs(CONFIG, exist_ok=True)
     text = "# Impostazioni Mikilinux: minuti, 0 = mai.\n"
-    text += "".join("%s=%d\n" % (key, values[key]) for key, _, _ in IDLE_KEYS)
+    text += "".join("%s=%d\n" % (key, values[key]) for key, _label, _default in IDLE_KEYS)
     with open(IDLE_CONF, "w", encoding="utf-8") as handle:
         handle.write(text)
 
@@ -97,8 +103,8 @@ def restart_idle():
     return True
 
 
-PROFILE_NAMES = [("performance", "Prestazioni"), ("balanced", "Bilanciata"),
-                 ("power-saver", "Risparmio energetico")]
+PROFILE_NAMES = [("performance", _("Prestazioni", "Performance")), ("balanced", _("Bilanciata", "Balanced")),
+                 ("power-saver", _("Risparmio energetico", "Power saver"))]
 
 
 def power_profiles():
@@ -129,9 +135,9 @@ def set_power_profile(name):
         return False
 
 
-LID_ACTIONS = [("suspend", "Sospendi"), ("lock", "Blocca lo schermo"),
-               ("ignore", "Non fare niente"), ("hibernate", "Iberna"),
-               ("poweroff", "Spegni")]
+LID_ACTIONS = [("suspend", _("Sospendi", "Sleep")), ("lock", _("Blocca lo schermo", "Lock the screen")),
+               ("ignore", _("Non fare niente", "Do nothing")), ("hibernate", _("Iberna", "Hibernate")),
+               ("poweroff", _("Spegni", "Shut down"))]
 LID_CONF = "/etc/systemd/logind.conf.d/50-mikilinux-lid.conf"
 LID_HELPER = "/usr/libexec/mikilinux/mikilinux-lid"
 
@@ -144,7 +150,7 @@ def read_lid():
         try:
             with open(path, encoding="utf-8") as handle:
                 for line in handle:
-                    key, _, value = line.strip().partition("=")
+                    key, _sep, value = line.strip().partition("=")
                     if key in ("HandleLidSwitch", "HandleLidSwitchExternalPower") and value:
                         values[key] = value.strip()
         except OSError:
@@ -290,7 +296,7 @@ def note(text):
 
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Impostazioni Mikilinux")
+        super().__init__(application=app, title=_("Impostazioni Mikilinux", "Mikilinux Settings"))
         self.set_default_size(720, 580)
         self.set_icon_name("preferences-system")
         self.pending = {}
@@ -309,10 +315,10 @@ class Window(Gtk.ApplicationWindow):
         outer.pack_start(self.status, False, False, 0)
         self.add(outer)
 
-        stack.add_titled(self._power_page(), "power", "Alimentazione")
-        stack.add_titled(self._input_page(), "input", "Touchpad e mouse")
-        stack.add_titled(self._pointer_page(), "pointer", "Puntatore")
-        stack.add_titled(self._panel_page(), "panel", "Pannello")
+        stack.add_titled(self._power_page(), "power", _("Alimentazione", "Power"))
+        stack.add_titled(self._input_page(), "input", _("Touchpad e mouse", "Touchpad and mouse"))
+        stack.add_titled(self._pointer_page(), "pointer", _("Puntatore", "Pointer"))
+        stack.add_titled(self._panel_page(), "panel", _("Pannello", "Panel"))
 
     # helpers
     def _later(self, name, func):
@@ -336,30 +342,32 @@ class Window(Gtk.ApplicationWindow):
     # Alimentazione
     def _power_page(self):
         page = self._page()
-        page.pack_start(heading("Quando il computer resta inattivo"), False, False, 0)
+        page.pack_start(heading(_("Quando il computer resta inattivo", "When the computer is not used")), False, False, 0)
         grid = Gtk.Grid(column_spacing=12, row_spacing=8)
         self.idle = read_idle()
         self.idle_spins = {}
-        for row, (key, label, _) in enumerate(IDLE_KEYS):
+        for row, (key, label, _default) in enumerate(IDLE_KEYS):
             grid.attach(Gtk.Label(label=label, xalign=0), 0, row, 1, 1)
             spin = Gtk.SpinButton.new_with_range(0, 480, 1)
             spin.set_value(self.idle[key])
             spin.connect("value-changed", self._idle_changed, key)
             grid.attach(spin, 1, row, 1, 1)
-            grid.attach(Gtk.Label(label="minuti", xalign=0), 2, row, 1, 1)
+            grid.attach(Gtk.Label(label=_("minuti", "minutes"), xalign=0), 2, row, 1, 1)
             self.idle_spins[key] = spin
         page.pack_start(grid, False, False, 0)
-        page.pack_start(note("0 = mai. Prima di ogni sospensione lo schermo viene bloccato.\n"
-                             "La sospensione a batteria scatta solo quando il computer va a batteria."),
+        page.pack_start(note(_("0 = mai. Prima di ogni sospensione lo schermo viene bloccato.\n"
+                               "La sospensione a batteria scatta solo quando il computer va a batteria.",
+                               "0 = never. The screen is always locked before the computer goes to sleep.\n"
+                               "Sleep on battery only happens while the computer runs on battery.")),
                         False, False, 0)
 
         page.pack_start(Gtk.Separator(), False, False, 6)
-        page.pack_start(heading("Chiudendo il coperchio"), False, False, 0)
+        page.pack_start(heading(_("Chiudendo il coperchio", "When the lid is closed")), False, False, 0)
         battery, plugged = read_lid()
         grid = Gtk.Grid(column_spacing=12, row_spacing=8)
         self.lid = {}
-        for row, (key, label, current) in enumerate((("battery", "A batteria", battery),
-                                                    ("plugged", "Con l'alimentatore", plugged))):
+        for row, (key, label, current) in enumerate((("battery", _("A batteria", "On battery"), battery),
+                                                    ("plugged", _("Con l'alimentatore", "Plugged in"), plugged))):
             grid.attach(Gtk.Label(label=label, xalign=0), 0, row, 1, 1)
             combo = Gtk.ComboBoxText()
             for action, name in LID_ACTIONS:
@@ -369,22 +377,25 @@ class Window(Gtk.ApplicationWindow):
                 combo.set_active_id(current)
             grid.attach(combo, 1, row, 1, 1)
             self.lid[key] = combo
-        apply = Gtk.Button.new_with_label("Applica (chiede la password)")
+        apply = Gtk.Button.new_with_label(_("Applica (chiede la password)", "Apply (asks for the password)"))
         apply.connect("clicked", self._apply_lid)
         apply.set_sensitive(os.path.exists(LID_HELPER))
         grid.attach(apply, 2, 1, 1, 1)
         page.pack_start(grid, False, False, 0)
 
         page.pack_start(Gtk.Separator(), False, False, 6)
-        page.pack_start(heading("Modalità energetica"), False, False, 0)
+        page.pack_start(heading(_("Modalità energetica", "Power mode")), False, False, 0)
         available, active = power_profiles()
         if available is None:
-            page.pack_start(note("Per scegliere tra Prestazioni, Bilanciata e Risparmio serve "
-                                 "power-profiles-daemon:\n    sudo apt install power-profiles-daemon"),
+            page.pack_start(note(_("Per scegliere tra Prestazioni, Bilanciata e Risparmio serve "
+                                   "power-profiles-daemon:",
+                                   "To choose between Performance, Balanced and Power saver, install "
+                                   "power-profiles-daemon:")
+                                 + "\n    sudo apt install power-profiles-daemon"),
                             False, False, 0)
         else:
             row = Gtk.Box(spacing=12)
-            row.pack_start(Gtk.Label(label="Modalità", xalign=0), False, False, 0)
+            row.pack_start(Gtk.Label(label=_("Modalità", "Mode"), xalign=0), False, False, 0)
             combo = Gtk.ComboBoxText()
             for key, name in PROFILE_NAMES:
                 if key in available:
@@ -394,26 +405,28 @@ class Window(Gtk.ApplicationWindow):
             combo.connect("changed", self._profile_changed)
             row.pack_start(combo, False, False, 0)
             page.pack_start(row, False, False, 0)
-            page.pack_start(note("La scelta resta anche dopo il riavvio. "
-                                 "Prestazioni consuma più batteria."), False, False, 0)
+            page.pack_start(note(_("La scelta resta anche dopo il riavvio. "
+                                   "Prestazioni consuma più batteria.",
+                                   "The choice is kept after a restart. "
+                                   "Performance uses more battery.")), False, False, 0)
         if in_live_or_nested():
-            page.pack_start(note("Sessione live: qui il blocco e la sospensione sono spenti."), False, False, 0)
+            page.pack_start(note(_("Sessione live: qui il blocco e la sospensione sono spenti.", "Live session: locking and sleep are off here.")), False, False, 0)
         return page
 
-    def _apply_lid(self, *_):
+    def _apply_lid(self, *_args):
         battery = self.lid["battery"].get_active_id()
         plugged = self.lid["plugged"].get_active_id()
         if write_lid(battery, plugged):
-            self.status.set_text("Coperchio: applicato.")
+            self.status.set_text(_("Coperchio: applicato.", "Lid: applied."))
         else:
-            self.status.set_text("Coperchio: non applicato (password annullata o errore).")
+            self.status.set_text(_("Coperchio: non applicato (password annullata o errore).", "Lid: not applied (password cancelled, or an error)."))
 
     def _profile_changed(self, combo):
         name = combo.get_active_id()
         if name and set_power_profile(name):
-            self.status.set_text("Modalità energetica: %s." % combo.get_active_text())
+            self.status.set_text(_("Modalità energetica: %s.", "Power mode: %s.") % combo.get_active_text())
         elif name:
-            self.status.set_text("Non sono riuscito a impostare la modalità energetica.")
+            self.status.set_text(_("Non sono riuscito a impostare la modalità energetica.", "The power mode could not be set."))
 
     def _idle_changed(self, spin, key):
         self.idle[key] = spin.get_value_as_int()
@@ -422,9 +435,9 @@ class Window(Gtk.ApplicationWindow):
     def _apply_idle(self):
         write_idle(self.idle)
         if restart_idle():
-            self.status.set_text("Alimentazione: applicato.")
+            self.status.set_text(_("Alimentazione: applicato.", "Power: applied."))
         else:
-            self.status.set_text("Alimentazione: salvato, attivo dal prossimo accesso.")
+            self.status.set_text(_("Alimentazione: salvato, attivo dal prossimo accesso.", "Power: saved, used from the next login."))
 
     # Touchpad e mouse
     def _input_page(self):
@@ -433,16 +446,16 @@ class Window(Gtk.ApplicationWindow):
         tp, mouse = self.input["touchpad"], self.input["default"]
 
         page.pack_start(heading("Touchpad"), False, False, 0)
-        for key, text in (("tap", "Tocco = clic"),
-                          ("naturalScroll", "Scorrimento naturale (come sul telefono)"),
-                          ("disableWhileTyping", "Disattiva il touchpad mentre scrivi")):
+        for key, text in (("tap", _("Tocco = clic", "Tap to click")),
+                          ("naturalScroll", _("Scorrimento naturale (come sul telefono)", "Natural scrolling (as on a phone)")),
+                          ("disableWhileTyping", _("Disattiva il touchpad mentre scrivi", "Turn the touchpad off while typing"))):
             page.pack_start(self._switch(text, tp, key), False, False, 0)
-        page.pack_start(self._speed("Velocità del puntatore", tp), False, False, 0)
+        page.pack_start(self._speed(_("Velocità del puntatore", "Pointer speed"), tp), False, False, 0)
 
         page.pack_start(Gtk.Separator(), False, False, 6)
         page.pack_start(heading("Mouse"), False, False, 0)
-        page.pack_start(self._switch("Scorrimento naturale", mouse, "naturalScroll"), False, False, 0)
-        page.pack_start(self._speed("Velocità del puntatore", mouse), False, False, 0)
+        page.pack_start(self._switch(_("Scorrimento naturale", "Natural scrolling"), mouse, "naturalScroll"), False, False, 0)
+        page.pack_start(self._speed(_("Velocità del puntatore", "Pointer speed"), mouse), False, False, 0)
         return page
 
     def _switch(self, text, values, key):
@@ -461,9 +474,9 @@ class Window(Gtk.ApplicationWindow):
         scale.set_draw_value(False)
         scale.add_mark(0.0, Gtk.PositionType.BOTTOM, None)
         scale.connect("value-changed", lambda s: self._input_changed(values, "pointerSpeed", s.get_value()))
-        row.pack_start(Gtk.Label(label="lento"), False, False, 0)
+        row.pack_start(Gtk.Label(label=_("lento", "slow")), False, False, 0)
         row.pack_start(scale, True, True, 0)
-        row.pack_start(Gtk.Label(label="veloce"), False, False, 0)
+        row.pack_start(Gtk.Label(label=_("veloce", "fast")), False, False, 0)
         return row
 
     def _input_changed(self, values, key, value):
@@ -473,30 +486,30 @@ class Window(Gtk.ApplicationWindow):
     def _apply_input(self):
         write_input(self.input)
         if apply_input():
-            self.status.set_text("Touchpad e mouse: applicato.")
+            self.status.set_text(_("Touchpad e mouse: applicato.", "Touchpad and mouse: applied."))
         else:
-            self.status.set_text("Touchpad e mouse: salvato, attivo dal prossimo accesso.")
+            self.status.set_text(_("Touchpad e mouse: salvato, attivo dal prossimo accesso.", "Touchpad and mouse: saved, used from the next login."))
 
     # Puntatore
-    POINTER_SIZES = [(24, "Normale (24)"), (32, "Grande (32)"), (48, "Molto grande (48)"), (64, "Enorme (64)")]
+    POINTER_SIZES = [(24, _("Normale (24)", "Normal (24)")), (32, _("Grande (32)", "Large (32)")), (48, _("Molto grande (48)", "Very large (48)")), (64, _("Enorme (64)", "Huge (64)"))]
 
     def _pointer_page(self):
         page = self._page()
-        page.pack_start(heading("Puntatore del mouse"), False, False, 0)
+        page.pack_start(heading(_("Puntatore del mouse", "Mouse pointer")), False, False, 0)
         theme, size = read_cursor()
 
         grid = Gtk.Grid(column_spacing=12, row_spacing=8)
-        grid.attach(Gtk.Label(label="Tema", xalign=0), 0, 0, 1, 1)
+        grid.attach(Gtk.Label(label=_("Tema", "Theme"), xalign=0), 0, 0, 1, 1)
         self.cursor_theme = Gtk.ComboBoxText()
         themes = cursor_themes()
         if theme and theme not in themes:
             themes.append(theme)
         for name in themes:
-            self.cursor_theme.append(name, "Breeze (scuro)" if name == "breeze_cursors" else name)
+            self.cursor_theme.append(name, _("Breeze (scuro)", "Breeze (dark)") if name == "breeze_cursors" else name)
         self.cursor_theme.set_active_id(theme)
         grid.attach(self.cursor_theme, 1, 0, 1, 1)
 
-        grid.attach(Gtk.Label(label="Dimensione", xalign=0), 0, 1, 1, 1)
+        grid.attach(Gtk.Label(label=_("Dimensione", "Size"), xalign=0), 0, 1, 1, 1)
         self.cursor_size = Gtk.ComboBoxText()
         sizes = dict(self.POINTER_SIZES)
         if size not in sizes:
@@ -508,31 +521,36 @@ class Window(Gtk.ApplicationWindow):
         page.pack_start(grid, False, False, 0)
 
         buttons = Gtk.Box(spacing=8)
-        apply_button = Gtk.Button.new_with_label("Applica")
+        apply_button = Gtk.Button.new_with_label(_("Applica", "Apply"))
         apply_button.get_style_context().add_class("suggested-action")
         apply_button.connect("clicked", self._apply_pointer)
-        breeze = Gtk.Button.new_with_label("Rimetti Breeze")
+        breeze = Gtk.Button.new_with_label(_("Rimetti Breeze", "Back to Breeze"))
         breeze.connect("clicked", self._breeze_pointer)
         buttons.pack_start(apply_button, False, False, 0)
         buttons.pack_start(breeze, False, False, 0)
         page.pack_start(buttons, False, False, 0)
 
         warning = Gtk.Label(xalign=0, wrap=True)
-        warning.set_markup("<b>Dopo aver applicato, esci e rientra</b> (menu Sistema → Esci, poi accedi "
-                           "di nuovo): solo allora il nuovo puntatore si vede ovunque. Non serve "
-                           "riavviare il computer.")
+        warning.set_markup(_("<b>Dopo aver applicato, esci e rientra</b> (Menu Mikilinux → Esci, poi "
+                             "accedi di nuovo): solo allora il nuovo puntatore si vede ovunque. Non "
+                             "serve riavviare il computer.",
+                             "<b>After applying, log out and in again</b> (Mikilinux Menu → Log out): "
+                             "only then is the new pointer used everywhere. There is no need to "
+                             "restart the computer."))
         page.pack_start(warning, False, False, 6)
-        page.pack_start(note("Se cambi tema da Aspetto di MATE, il puntatore può tornare quello del tema "
-                             "scelto: in quel caso torna qui e premi «Rimetti Breeze»."), False, False, 0)
+        page.pack_start(note(_("Se cambi tema da Aspetto di MATE, il puntatore può tornare quello del tema "
+                               "scelto: in quel caso torna qui e premi «Rimetti Breeze».",
+                               "Choosing a theme in MATE's Appearance window may change the pointer too: "
+                               "if so, come back here and press “Back to Breeze”.")), False, False, 0)
         return page
 
-    def _apply_pointer(self, *_):
+    def _apply_pointer(self, *_args):
         theme = self.cursor_theme.get_active_id()
         size = int(self.cursor_size.get_active_id() or 24)
         if not theme:
             return
         write_cursor(theme, size)
-        self.status.set_text("Puntatore salvato. Esci e rientra per vederlo ovunque.")
+        self.status.set_text(_("Puntatore salvato. Esci e rientra per vederlo ovunque.", "Pointer saved. Log out and in again to see it everywhere."))
 
     def _breeze_pointer(self, *_):
         self.cursor_theme.set_active_id("breeze_cursors")
@@ -542,10 +560,10 @@ class Window(Gtk.ApplicationWindow):
     # Pannello
     def _panel_page(self):
         page = self._page()
-        page.pack_start(heading("Pannello"), False, False, 0)
-        page.pack_start(note("Ordina, aggiungi e posiziona gli elementi del pannello senza trascinarli."),
+        page.pack_start(heading(_("Pannello", "Panel")), False, False, 0)
+        page.pack_start(note(_("Ordina, aggiungi e posiziona gli elementi del pannello senza trascinarli.", "Order, add and place the panel's items without dragging them.")),
                         False, False, 0)
-        button = Gtk.Button.new_with_label("Apri le impostazioni del pannello…")
+        button = Gtk.Button.new_with_label(_("Apri le impostazioni del pannello…", "Open the panel settings…"))
         button.set_halign(Gtk.Align.START)
         button.connect("clicked", lambda *_: subprocess.Popen(["mikilinux-pannello"], start_new_session=True))
         button.set_sensitive(bool(shutil.which("mikilinux-pannello")))
