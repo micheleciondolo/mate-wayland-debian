@@ -1,6 +1,7 @@
 # Boots an ISO built earlier in a virtual machine and shows what appears.
 # Started by hand, with the run ID of a "Mikilinux ISO" run (default: the
-# latest). The picture is kept with the run, and printed in the log (base64).
+# latest). It starts in UEFI mode; the ISO build itself tests the BIOS mode.
+# The picture is kept with the run, and printed in the log (base64).
 name: ISO boot test
 
 on:
@@ -42,7 +43,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 ovmf python3-pil >/dev/null
           ls -lh iso/*.iso; ls -l /dev/kvm
-          sudo /usr/bin/python3 iso-mikilinux/boot-test.py iso/*.iso boot
+          sudo /usr/bin/python3 iso-mikilinux/boot-test.py iso/*.iso boot --uefi
           base64 -w 2000 boot/boot.jpg | sed 's/^/IMG:/'
       - uses: actions/upload-artifact@v4
         with: { name: boot, path: boot/boot.jpg, retention-days: 14 }

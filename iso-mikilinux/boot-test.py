@@ -20,6 +20,11 @@ command = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "4", "-m
            "-monitor", "unix:%s,server,nowait" % sock]
 if "--uefi" in sys.argv:
     command += ["-bios", "/usr/share/ovmf/OVMF.fd"]
+# An empty disk, so that the installer has something to install on.
+disk = os.path.join(out, "disk.img")
+with open(disk, "wb") as f:
+    f.truncate(30 * 1024 ** 3)
+command += ["-drive", "file=%s,format=raw,if=virtio" % disk]
 vm = subprocess.Popen(command)
 time.sleep(3)
 monitor = socket.socket(socket.AF_UNIX)
@@ -45,7 +50,7 @@ def write(text):
         say("sendkey " + letter)
 
 
-time.sleep(5)
+time.sleep(5 if "--uefi" in sys.argv else 1)  # UEFI firmware is slower
 shot("1-boot")
 time.sleep(115)  # the boot menu starts by itself
 shot("2-desktop")
