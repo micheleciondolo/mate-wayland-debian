@@ -70,6 +70,7 @@ head -1 debian/changelog | grep -q "($version-$tag$revision)"
 # Newer releases add files and library symbols the old packaging does not
 # list; do not fail the build over them.
 sed -i 's/dh_missing --fail-missing/dh_missing --list-missing/' debian/rules
+grep -q dh_missing debian/rules || printf '\noverride_dh_missing:\n\tdh_missing --list-missing\n' >> debian/rules
 rm -f debian/*.symbols
 
 # Per-component build options and file lists.
