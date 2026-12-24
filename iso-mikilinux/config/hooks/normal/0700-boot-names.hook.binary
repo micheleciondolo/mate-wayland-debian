@@ -1,0 +1,9 @@
+#!/bin/sh
+# live-build writes the names in the boot menus itself: ours go in here, once
+# the menus are there. Runs in the folder that becomes the ISO.
+set -e
+for f in boot/grub/grub.cfg isolinux/live.cfg; do
+    [ -f "$f" ] || f="binary/$f"
+    sed -i 's/Live system/Mikilinux MATE/' "$f"
+    grep -q 'Mikilinux MATE' "$f"
+done

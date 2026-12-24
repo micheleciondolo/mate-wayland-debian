@@ -41,8 +41,6 @@ cp "$here/boot-splash.svg" config/bootloaders/splash.svg
 sed -i 's/^timeout 0$/timeout 50/' config/bootloaders/isolinux/isolinux.cfg
 grep -q '^timeout 50$' config/bootloaders/isolinux/isolinux.cfg
 echo 'set timeout=5' >> config/bootloaders/grub-pc/config.cfg
-sed -i 's/Live system/Mikilinux MATE/' config/bootloaders/syslinux_common/live.cfg.in \
-    config/bootloaders/grub-pc/grub.cfg
 
 # Installer, its branding and the live session's own files.
 inc=config/includes.chroot
