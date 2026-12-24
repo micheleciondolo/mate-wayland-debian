@@ -1,0 +1,51 @@
+# Once a week, takes the new releases of the MATE components listed in
+# packaging/packages.conf, each only if it builds, installs and runs (see
+# packaging/update-mate.sh), and publishes them. One that does not work is
+# left out, and an issue tells why (GitHub e-mails it).
+name: MATE updates
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * 1'   # Mondays
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: mate-updates
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the package versions count commits
+      # GitHub stops weekly runs after two months without changes to the
+      # repository; this starts the count again.
+      - name: Stay enabled
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/mate-updates.yml/enable" || true
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq debootstrap debian-archive-keyring apt-utils gnupg xz-utils >/dev/null
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Try the new versions
+        run: packaging/update-mate.sh
+      - name: Publish those that work
+        run: |
+          [ -n "$(git log origin/main..HEAD --oneline)" ] || { echo "Nothing new to publish."; exit 0; }
+          git pull -q --rebase origin main
+          git push origin HEAD:main
+          gh workflow run debian-apt-repo.yml --ref main
+      - name: Last session, as a picture (base64)
+        if: always()
+        run: "[ ! -f /tmp/update-mate/shots/session.jpg ] || base64 -w 2000 /tmp/update-mate/shots/session.jpg | sed 's/^/IMG:/'"

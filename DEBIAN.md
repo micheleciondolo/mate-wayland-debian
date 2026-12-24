@@ -19,10 +19,12 @@ fails, nothing is published.
 
 ## A new MATE release
 
-[New MATE versions](.github/workflows/mate-versions.yml) opens an issue when
-one is out. Change its number in `packages.conf` and push. If a patch no
-longer applies, the build stops: adapt the patch, or delete it if MATE has
-fixed the problem. If Debian changes a library so that everything must be
+[MATE updates](.github/workflows/mate-updates.yml) looks every Monday, and can
+be started by hand. It tries each new version by itself: build, install on a
+clean Debian, run the session and use it (`test-session.sh`). Those that work
+are written in `packages.conf` and published; one that does not is left out,
+and an issue tells why. Usually a patch no longer applies: adapt it, or
+delete it if MATE has fixed the problem. If Debian changes a library so that everything must be
 rebuilt, raise the number in `packaging/revision`.
 
 ## By hand

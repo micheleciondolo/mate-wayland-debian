@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'artwork/**', '.github/ISSUE_TEMPLATE/**', 'iso-mikilinux/**', '.github/workflows/mikilinux-iso.yml', '.gitignore', '.github/workflows/mate-versions.yml', '.github/workflows/menu-test.yml', '.github/workflows/session-test.yml', '.github/workflows/iso-test.yml', 'packaging/test-session*']
+    paths-ignore: ['**.md', 'artwork/**', '.github/ISSUE_TEMPLATE/**', 'iso-mikilinux/**', '.github/workflows/mikilinux-iso.yml', '.gitignore', '.github/workflows/mate-updates.yml', '.github/workflows/menu-test.yml', '.github/workflows/session-test.yml', '.github/workflows/iso-test.yml', 'packaging/test-session*', 'packaging/update-mate.sh']
 
 permissions:
   contents: read
@@ -62,6 +62,9 @@ jobs:
 
       - name: Test the install on a clean Debian ${{ env.SUITE }}
         run: sudo env DISTRO=debian SUITE="$SUITE" ./packaging/test-install.sh public
+
+      - name: Test the running session
+        run: packaging/test-session.sh public /tmp/shots
 
       - name: Keep the packages as a download
         if: always()
