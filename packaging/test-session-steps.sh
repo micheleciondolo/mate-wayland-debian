@@ -18,6 +18,10 @@ click 900 500; sleep 1
 caja --no-desktop /usr & mate-terminal & mate-appearance-properties & mate-control-center &
 sleep 12; wlrctl toplevel list > $T/windows; grim $T/5-windows.png
 pids > $T/pids2
+for k in org.mate.interface:gtk-theme org.mate.Marco.general:theme org.mate.interface:icon-theme \
+    org.mate.peripherals-mouse:cursor-theme org.mate.peripherals-mouse:cursor-size; do
+    gsettings get "${k%:*}" "${k#*:}"
+done | tr -d "'" | tr '\n' ' ' > $T/theme
 for w in caja mate-terminal mate-appearance-properties mate-control-center; do wlrctl toplevel close "app_id:$w"; done
 mikilinux-impostazioni & mikilinux-pannello &
 sleep 6; wlrctl toplevel list > $T/windows2; grim $T/6-mikilinux.png

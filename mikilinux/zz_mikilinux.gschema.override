@@ -6,6 +6,11 @@
 gtk-theme='Arc-Dark'
 icon-theme='Papirus-Dark'
 
+# Window borders of MATE's X11 window manager. labwc does not read this, but
+# the Appearance window calls the theme "Custom" unless it matches too.
+[org.mate.Marco.general]
+theme='Arc-Dark'
+
 # GTK applications running natively on Wayland read these, not MATE's.
 [org.gnome.desktop.interface]
 gtk-theme='Arc-Dark'

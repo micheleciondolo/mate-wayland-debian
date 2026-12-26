@@ -52,6 +52,10 @@ print("menu: %.2f open, %.2f closed, %.2f from the panel" % (opened, closed, aga
 check(opened > 0.1, "the menu opens with Super")
 check(closed < 0.05, "the menu closes")
 check(again > 0.1, "the menu opens from the panel")
+# What the Appearance window compares with the theme "Mikilinux".
+theme = read("theme").strip()
+print("theme:", theme)
+check(theme == "Arc-Dark Arc-Dark Papirus-Dark breeze_cursors 24", "the theme is Mikilinux")
 windows = read("windows").lower()
 print(windows)
 for name in "caja", "terminal", "appearance", "control-center":
