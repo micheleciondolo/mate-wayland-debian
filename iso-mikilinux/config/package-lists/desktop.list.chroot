@@ -12,7 +12,6 @@ network-manager-applet
 blueman
 bluez
 pavucontrol
-gammastep
 power-profiles-daemon
 breeze-cursor-theme
 xdg-desktop-portal-gtk

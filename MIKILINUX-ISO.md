@@ -41,7 +41,7 @@ Firmware: all, as on Debian's own images.
 Desktop and Mikilinux:
 
     task-mate-desktop mate-wayland-desktop mikilinux-settings
-    blueman network-manager-applet pavucontrol gammastep
+    blueman network-manager-applet pavucontrol
     power-profiles-daemon breeze-cursor-theme
     xdg-desktop-portal-gtk xdg-desktop-portal-wlr
     caja-open-terminal mate-dock-applet

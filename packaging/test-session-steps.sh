@@ -39,7 +39,30 @@ for o in $(gsettings get org.mate.panel object-id-list | tr -d "[],'"); do
     gsettings get $s launcher-location | grep -q mikilinux-menu || continue
     gsettings set $s toplevel-id bottom; gsettings set $s pack-type end; gsettings set $s pack-index 1
 done
+# Sound without a sound card, so that the restarted panel has a volume icon.
+pipewire & sleep 1; wireplumber & pipewire-pulse & sleep 2
+pactl load-module module-null-sink media.class=Audio/Sink sink_name=prova
+pactl set-default-sink prova
 sleep 1; mate-panel --replace >/dev/null 2>&1 &
 sleep 8; grim $T/7-moved.png
 wtype -k Super_L; sleep 2; grim $T/8-menu-moved.png
+wtype -k Super_L; sleep 1
+# The volume icon is where scrolling changes the volume. Its slider opens
+# with a click and closes with one elsewhere, or on the icon.
+vol() { pactl get-sink-volume prova | grep -o '[0-9]*%' | head -1; }
+pactl set-sink-volume prova 50%; sleep 1
+start=$(vol); x=1275; found=
+while [ $x -gt 700 ] && [ -z "$found" ]; do
+    wlrctl pointer move -5000 -5000; wlrctl pointer move $x 10; wlrctl pointer scroll 15 0
+    sleep 0.3; [ "$(vol)" = "$start" ] || found=$x
+    x=$((x - 10))
+done
+echo "$start $(vol) ${found:-0}" > $T/volume
+if [ -n "$found" ]; then
+    sleep 4; at 640 600; grim $T/v0.png
+    click $found 10; sleep 1.5; grim $T/v1.png
+    click 640 600; sleep 1.5; grim $T/v2.png
+    click $found 10; sleep 1.5; grim $T/v3.png
+    click $found 10; sleep 1.5; at 640 600; grim $T/v4.png
+fi
 labwc --exit

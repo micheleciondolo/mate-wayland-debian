@@ -57,7 +57,7 @@ Version: $version
 Architecture: all
 Maintainer: Michele Ippoliti <micheleciondolo@users.noreply.github.com>
 Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, breeze-cursor-theme, python3-gi, gir1.2-gtk-3.0, gir1.2-gtklayershell-0.1, libglib2.0-bin, pkexec | policykit-1
-Recommends: blueman, gparted, gnome-disk-utility, x11-xserver-utils, caja-open-terminal, network-manager-applet, pavucontrol, gammastep, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor, power-profiles-daemon
+Recommends: blueman, gparted, gnome-disk-utility, x11-xserver-utils, caja-open-terminal, network-manager-applet, pavucontrol, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor, power-profiles-daemon
 Section: x11
 Priority: optional
 Description: Mikilinux defaults for the MATE Wayland session

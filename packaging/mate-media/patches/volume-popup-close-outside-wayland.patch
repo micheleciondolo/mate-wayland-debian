@@ -1,6 +1,6 @@
 --- a/mate-volume-control/gvc-stream-applet-icon.c
 +++ b/mate-volume-control/gvc-stream-applet-icon.c
-@@ -63,6 +63,9 @@
+@@ -67,6 +67,9 @@ struct _GvcStreamAppletIconPrivate
          MateMixerStreamControl *control;
          MatePanelAppletOrient   orient;
          guint                   size;
@@ -10,8 +10,8 @@
  };
  
  enum
-@@ -205,6 +208,82 @@
-         }
+@@ -446,6 +449,83 @@ place_dock (GvcStreamAppletIcon *icon)
+                 gdk_window_move (gtk_widget_get_window (icon->priv->dock), x, y);
  }
  
 +#if defined(ENABLE_WAYLAND)
@@ -19,7 +19,8 @@
 +
 +/* A layer-shell surface receives no pointer events outside itself, and the
 + * seat grab that closes the dock on an outside click on X11 does nothing for
-+ * it, so on Wayland the dock stayed open until its icon was clicked again.
++ * it. The dock closes when it loses the keyboard focus, but a click on the
++ * desktop or a panel need not move the focus (labwc), and left it open.
 + * While the dock is open, put an invisible surface over every monitor, under
 + * the dock; a click on one of them closes the dock. */
 +static void
@@ -93,34 +94,20 @@
  static gboolean
  popup_dock (GvcStreamAppletIcon *icon, guint time)
  {
-@@ -340,6 +419,8 @@
-             }
-             /* Discard a size retained from a previous popup layout. */
-             gtk_window_resize (GTK_WINDOW (icon->priv->dock), 1, 1);
-+            /* Mapped before the dock, so the dock is above them. */
-+            add_click_catchers (icon, display);
-             gtk_widget_show_all (icon->priv->dock);
+@@ -455,6 +535,12 @@ popup_dock (GvcStreamAppletIcon *icon, guint time)
  
-             /* Grab focus */
-@@ -718,6 +799,17 @@
-         gboolean      inside_dock;
- 
-         if (event->type == GDK_BUTTON_PRESS) {
+         gtk_container_foreach (GTK_CONTAINER (icon->priv->dock), (GtkCallback) gtk_widget_show_all, NULL);
+         place_dock (icon);
 +#if defined(ENABLE_WAYLAND)
-+                /* The dock holds the GTK grab, so a press on one of the
-+                 * surfaces around it arrives here. Positions cannot be
-+                 * compared across surfaces on Wayland; the window can. */
-+                if (GDK_IS_WAYLAND_DISPLAY (gtk_widget_get_display (icon->priv->dock)) &&
-+                    event->window != NULL &&
-+                    gdk_window_get_toplevel (event->window) != gtk_widget_get_window (icon->priv->dock)) {
-+                        gvc_icon_release_grab (icon, event);
-+                        return TRUE;
-+                }
++        /* Mapped before the dock, so the dock is above them. */
++        if (GDK_IS_WAYLAND_DISPLAY (gtk_widget_get_display (icon->priv->dock)) &&
++            gtk_layer_is_layer_window (GTK_WINDOW (icon->priv->dock)))
++                add_click_catchers (icon, gtk_widget_get_display (icon->priv->dock));
 +#endif
-                 current_grab = gtk_grab_get_current ();
-                 if (current_grab != NULL &&
-                     current_grab != icon->priv->dock &&
-@@ -1290,6 +1382,8 @@
+         gtk_widget_show_all (icon->priv->dock);
+ 
+         /* Grab focus */
+@@ -1490,6 +1576,8 @@ gvc_stream_applet_icon_init (GvcStreamAppletIcon *icon)
                  gtk_layer_init_for_window (GTK_WINDOW (icon->priv->dock));
                  gtk_layer_set_layer (GTK_WINDOW (icon->priv->dock), GTK_LAYER_SHELL_LAYER_TOP);
                  gtk_layer_set_keyboard_mode (GTK_WINDOW (icon->priv->dock), GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND);

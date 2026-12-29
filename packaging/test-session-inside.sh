@@ -12,7 +12,7 @@ printf 'Package: *\nPin: release o=mate-wayland-debian\nPin-Priority: 1001\n' > 
     apt-get update
     apt-get install -y mikilinux-settings mate-panel caja mate-settings-daemon \
         mate-control-center mate-terminal mate-applets mate-media marco \
-        mate-utils libgtk-3-bin \
+        mate-utils libgtk-3-bin pipewire-pulse pulseaudio-utils \
         wtype wlrctl grim wlr-randr python3-pil procps
 } > /tmp/apt.log 2>&1 || { tail -30 /tmp/apt.log; exit 1; }
 dpkg-query -W mikilinux-settings mate-wayland-desktop mate-desktop-common mate-panel caja \
@@ -29,7 +29,7 @@ chown -R tester /tmp/t
 su tester -s /bin/sh -c 'cd; env -i PATH=/usr/local/bin:/usr/bin:/bin:/usr/games HOME=$HOME USER=tester \
     XDG_RUNTIME_DIR=/tmp/run XDG_CURRENT_DESKTOP=MATE XDG_MENU_PREFIX=mate- XDG_SESSION_TYPE=wayland \
     LANG=C.UTF-8 WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
-    MATE_WAYLAND_DESKTOP_NESTED=1 timeout 240 dbus-run-session labwc -C /tmp/t/cfg' > /tmp/t/labwc.log 2>&1 || true
+    MATE_WAYLAND_DESKTOP_NESTED=1 timeout 360 dbus-run-session labwc -C /tmp/t/cfg' > /tmp/t/labwc.log 2>&1 || true
 cat /tmp/t/steps.log
 python3 /t/test-session-check.py /tmp/t /out && exit 0
 echo "== labwc"; tail -15 /tmp/t/labwc.log

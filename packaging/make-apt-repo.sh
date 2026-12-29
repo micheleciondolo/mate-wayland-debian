@@ -137,7 +137,7 @@ apt-get update </dev/null
 # session: the wlroots and GTK portals, the network and sound tools.
 apt-get install -y --install-recommends $runtime \\
     xdg-desktop-portal-wlr xdg-desktop-portal-gtk network-manager-applet \\
-    pavucontrol gammastep </dev/null
+    pavucontrol </dev/null
 echo
 echo "Done. Log out and choose the 'MATE Wayland' session on the login screen."
 SETUP

@@ -1,6 +1,6 @@
 --- a/mate-volume-control/gvc-applet.c
 +++ b/mate-volume-control/gvc-applet.c
-@@ -1203,8 +1203,8 @@
+@@ -1203,8 +1203,8 @@ gvc_applet_fill (GvcApplet *applet, MatePanelApplet* applet_widget)
          update_track_label (applet);
  
          /* Enable 'scroll-event' signal to be received  */
@@ -13,7 +13,7 @@
          g_object_connect (applet->priv->applet,
 --- a/mate-volume-control/gvc-stream-applet-icon.c
 +++ b/mate-volume-control/gvc-stream-applet-icon.c
-@@ -66,6 +66,8 @@
+@@ -70,6 +70,8 @@ struct _GvcStreamAppletIconPrivate
          MatePanelAppletOrient   orient;
          guint                   size;
          guint                   scroll_feedback_id;
@@ -22,7 +22,7 @@
  #if defined(ENABLE_WAYLAND)
          GList                  *click_catchers;
  #endif
-@@ -752,11 +754,58 @@
+@@ -830,11 +832,59 @@ scroll_volume (GvcStreamAppletIcon *icon,
          return handled;
  }
  
@@ -74,10 +74,21 @@
                               GdkEventScroll      *event,
                               GvcStreamAppletIcon *icon)
  {
++        if (event->direction != GDK_SCROLL_SMOOTH)
++                icon->priv->wheel_time = event->time;
++        else if (gdk_event_is_scroll_stop_event ((GdkEvent *) event))
++                icon->priv->smooth_scroll = 0.0;
++
+         if (icon->priv->player != NULL &&
+             (icon->priv->applet_settings == NULL ||
+              g_settings_get_boolean (icon->priv->applet_settings, "horizontal-scroll-controls"))) {
+@@ -851,6 +901,9 @@ on_applet_icon_scroll_event (GtkWidget           *event_box,
+                         return TRUE;
+         }
+ 
 +        if (event->direction == GDK_SCROLL_SMOOTH)
 +                return smooth_scroll_volume (icon, event);
-+        icon->priv->wheel_time = event->time;
 +
-         if (icon->priv->player != NULL) {
-                 if (icon->priv->applet_settings != NULL &&
-                     !g_settings_get_boolean (icon->priv->applet_settings, "horizontal-scroll-controls"))
+         return scroll_volume (icon, event->direction);
+ }
+ 

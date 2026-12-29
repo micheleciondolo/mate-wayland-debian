@@ -9,7 +9,7 @@
  #if defined(ENABLE_WAYLAND)
  #include <gdk/gdkwayland.h>
  #include <gtk-layer-shell/gtk-layer-shell.h>
-@@ -63,6 +65,7 @@
+@@ -67,6 +69,7 @@ struct _GvcStreamAppletIconPrivate
          MateMixerStreamControl *control;
          MatePanelAppletOrient   orient;
          guint                   size;
@@ -17,7 +17,7 @@
  #if defined(ENABLE_WAYLAND)
          GList                  *click_catchers;
  #endif
-@@ -651,6 +654,104 @@
+@@ -729,6 +732,104 @@ gvc_stream_applet_icon_volume_control (GvcStreamAppletIcon *icon)
          }
  }
  
@@ -122,17 +122,8 @@
  static gboolean
  on_applet_icon_scroll_event (GtkWidget           *event_box,
                               GdkEventScroll      *event,
-@@ -659,7 +760,7 @@
-         if (icon->priv->player != NULL) {
-                 if (icon->priv->applet_settings != NULL &&
-                     !g_settings_get_boolean (icon->priv->applet_settings, "horizontal-scroll-controls"))
--                        return gvc_channel_bar_scroll (GVC_CHANNEL_BAR (icon->priv->bar), event->direction);
-+                        return scroll_volume (icon, event->direction);
- 
-                 if (event->direction == GDK_SCROLL_LEFT) {
-                         gvc_mpris_player_previous (icon->priv->player);
-@@ -671,7 +772,7 @@
-                 }
+@@ -750,7 +851,7 @@ on_applet_icon_scroll_event (GtkWidget           *event_box,
+                         return TRUE;
          }
  
 -        return gvc_channel_bar_scroll (GVC_CHANNEL_BAR (icon->priv->bar), event->direction);
@@ -140,8 +131,8 @@
  }
  
  void
-@@ -1279,6 +1380,11 @@
-                 icon->priv->dock = NULL;
+@@ -1468,6 +1569,11 @@ gvc_stream_applet_icon_dispose (GObject *object)
+                 icon->priv->focus_out_id = 0;
          }
  
 +        if (icon->priv->scroll_feedback_id != 0) {
@@ -149,6 +140,6 @@
 +                icon->priv->scroll_feedback_id = 0;
 +        }
 +
-         if (icon->priv->player != NULL)
-                 g_signal_handlers_disconnect_by_data (icon->priv->player, icon);
-         g_clear_object (&icon->priv->player);
+         if (icon->priv->dock != NULL) {
+                 gtk_widget_destroy (icon->priv->dock);
+                 icon->priv->dock = NULL;

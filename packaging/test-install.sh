@@ -53,7 +53,7 @@ in_root "$root" apt-get update
 packages=$(cat "$repo/packages.txt")
 in_root "$root" apt-get -y install --install-recommends $packages \
     xdg-desktop-portal-wlr xdg-desktop-portal-gtk network-manager-applet \
-    pavucontrol gammastep
+    pavucontrol
 
 echo "== After installing the repository's packages:"
 in_root "$root" dpkg-query -W labwc $packages

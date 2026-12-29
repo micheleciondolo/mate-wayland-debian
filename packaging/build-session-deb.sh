@@ -47,8 +47,6 @@ install -Dm755 "$here/session/mate-wayland-desktop-power" "$root/usr/bin/mate-wa
 install -Dm755 "$here/session/mate-wayland-desktop-lock" "$root/usr/bin/mate-wayland-desktop-lock"
 install -Dm755 "$here/session/mate-wayland-desktop-language" "$root/usr/bin/mate-wayland-desktop-language"
 install -Dm755 "$here/session/mate-wayland-desktop-autostart" "$root/usr/bin/mate-wayland-desktop-autostart"
-install -Dm755 "$here/session/mate-wayland-desktop-night-light" "$root/usr/bin/mate-wayland-desktop-night-light"
-install -Dm644 "$here/session/gammastep/mate-wayland-desktop-night-light.desktop" "$root/usr/share/applications/mate-wayland-desktop-night-light.desktop"
 install -Dm755 "$here/session/firewall/mate-wayland-desktop-firewall" "$root/usr/bin/mate-wayland-desktop-firewall"
 install -Dm755 "$here/session/firewall/mate-wayland-desktop-firewall-root" "$root/usr/libexec/mate-wayland-desktop-firewall-root"
 install -Dm644 "$here/session/firewall/org.mate-wayland-desktop.firewall.policy" "$root/usr/share/polkit-1/actions/org.mate-wayland-desktop.firewall.policy"
