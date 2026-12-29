@@ -26,6 +26,12 @@ for w in caja mate-terminal mate-appearance-properties mate-control-center; do w
 mikilinux-impostazioni & mikilinux-pannello &
 sleep 6; wlrctl toplevel list > $T/windows2; grim $T/6-mikilinux.png
 wlrctl toplevel close "title:Mikilinux Settings"; wlrctl toplevel close "title:Panel – Mikilinux"; sleep 1
+# Screenshots: the menu's entry lets an area be chosen; satty opens.
+gtk-launch mate-screenshot & sleep 3
+pgrep -x slurp > $T/slurp; wtype -k Escape; sleep 1
+mate-wayland-desktop-screenshot screen & sleep 10
+wlrctl toplevel list > $T/windows3; grim $T/6b-satty.png
+pkill -x satty; sleep 1
 # The menu's button moved to the right end of the panel at the bottom: the
 # menu has to follow it there.
 for o in $(gsettings get org.mate.panel object-id-list | tr -d "[],'"); do

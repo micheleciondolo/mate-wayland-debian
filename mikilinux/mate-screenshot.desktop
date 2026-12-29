@@ -1,0 +1,14 @@
+[Desktop Entry]
+# Takes the place of mate-utils' own entry: Debian's mate-screenshot does not
+# work on Wayland. This is what the Print key does: select an area with the
+# mouse, then draw on it and copy it (satty).
+Type=Application
+Name=Take Screenshot
+Name[it]=Cattura schermata
+Comment=Select a part of the screen, draw on it and copy it
+Comment[it]=Scegli una parte dello schermo, disegnaci sopra e copiala
+Exec=mate-wayland-desktop-screenshot area
+Icon=applets-screenshooter
+Categories=GTK;Utility;
+Keywords=screenshot;snapshot;capture;satty;
+Keywords[it]=schermata;schermo;cattura;foto;screenshot;satty;

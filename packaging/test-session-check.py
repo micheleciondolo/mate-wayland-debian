@@ -63,6 +63,8 @@ for name in "caja", "terminal", "appearance", "control-center":
 windows = read("windows2").lower()
 for name in "mikilinux settings", "panel – mikilinux":
     check(name in windows, "window opens: " + name)
+check(bool(read("slurp").strip()), "the menu's screenshot entry asks for an area")
+check("satty" in read("windows3").lower(), "satty opens with the screenshot")
 moved = changed("7-moved.png", "8-menu-moved.png", (760, 200, 1280, 660))
 print("menu: %.2f at the bottom right" % moved)
 check(moved > 0.1, "the menu follows its button")

@@ -12,10 +12,13 @@ printf 'Package: *\nPin: release o=mate-wayland-debian\nPin-Priority: 1001\n' > 
     apt-get update
     apt-get install -y mikilinux-settings mate-panel caja mate-settings-daemon \
         mate-control-center mate-terminal mate-applets mate-media marco \
+        mate-utils libgtk-3-bin \
         wtype wlrctl grim wlr-randr python3-pil procps
 } > /tmp/apt.log 2>&1 || { tail -30 /tmp/apt.log; exit 1; }
 dpkg-query -W mikilinux-settings mate-wayland-desktop mate-desktop-common mate-panel caja \
     mate-settings-daemon mate-control-center labwc
+
+echo "mate-utils' own screenshot entry: $(dpkg -L mate-utils | grep 'applications/.*screenshot' | xargs -r dpkg-divert --truename)"
 
 useradd -m tester
 install -d -o tester -m 700 /tmp/run
