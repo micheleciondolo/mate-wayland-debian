@@ -28,7 +28,8 @@ sleep 6; wlrctl toplevel list > $T/windows2; grim $T/6-mikilinux.png
 wlrctl toplevel close "title:Mikilinux Settings"; wlrctl toplevel close "title:Panel – Mikilinux"; sleep 1
 # Screenshots: the menu's entry lets an area be chosen; satty opens.
 gtk-launch mate-screenshot & sleep 3
-pgrep -x slurp > $T/slurp; wtype -k Escape; sleep 1
+pgrep -x slurp > $T/slurp; wtype -s 500 -k Escape; sleep 1
+pkill -x slurp  # a simulated key can come too early for a new window
 mate-wayland-desktop-screenshot screen & sleep 10
 wlrctl toplevel list > $T/windows3; grim $T/6b-satty.png
 pkill -x satty; sleep 1
