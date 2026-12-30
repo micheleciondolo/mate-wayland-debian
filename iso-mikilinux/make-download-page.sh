@@ -32,6 +32,9 @@ cat > "$out/index.html" <<HTML
   .button { display: inline-block; margin: 24px 0 8px; padding: 14px 28px; border-radius: 8px;
             background: #8ac445; color: #1e2228; font-weight: 600; text-decoration: none; }
   code { background: #383c4a; padding: 2px 6px; border-radius: 4px; font-size: 14px; word-break: break-all; }
+  pre { background: #383c4a; padding: 14px 16px; border-radius: 8px; overflow-x: auto; }
+  pre code { background: none; padding: 0; word-break: normal; }
+  .warning { border-left: 4px solid #e5a50a; padding: 4px 16px; }
   .small { font-size: 14px; color: #9aa3b0; }
 </style>
 </head>
@@ -60,6 +63,21 @@ Utente della sessione live: <code>mikilinux</code>, password <code>live</code>.<
 <p>Scrivi l'ISO su una chiavetta USB (con <code>dd</code>, GNOME Dischi,
 balenaEtcher o Ventoy), avvia il computer dalla chiavetta e scegli
 "Installa Mikilinux" sul desktop.</p>
+
+<h2>Scrivere la chiavetta con dd (da Linux)</h2>
+<p>1. Collega la chiavetta e trova il suo nome. Nella colonna TRAN ha scritto
+<code>usb</code>:</p>
+<pre><code>lsblk -o NAME,SIZE,MODEL,TRAN,MOUNTPOINTS</code></pre>
+<p>2. Smontala, con il nome giusto al posto di <code>sdX</code> (per esempio
+<code>sdb</code>). Se risponde "not mounted" va bene lo stesso:</p>
+<pre><code>sudo umount /dev/sdX*</code></pre>
+<p>3. Scrivi l'ISO, dalla cartella in cui l'hai scaricata. Usa il disco intero
+(<code>/dev/sdb</code>), non una partizione (<code>/dev/sdb1</code>):</p>
+<pre><code>sudo dd if=$name of=/dev/sdX bs=4M status=progress conv=fsync</code></pre>
+<p class="warning"><strong>Attenzione:</strong> <code>dd</code> cancella tutto quello che c'è
+sul disco indicato, senza chiedere conferma. Controlla bene il nome prima di
+premere Invio.</p>
+<p>Quando il terminale torna libero, la chiavetta è pronta.</p>
 
 <h2>Codice sorgente</h2>
 <p>Mikilinux MATE è fatta di software libero. Il codice sorgente di ogni

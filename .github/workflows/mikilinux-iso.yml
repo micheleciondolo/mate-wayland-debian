@@ -16,6 +16,10 @@ on:
         description: "Only publish the ISO of an earlier run (its run ID), without building"
         required: false
         default: ""
+      page_only:
+        description: "With from_run: update only the download page"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -76,6 +80,7 @@ jobs:
 
       # The picture is in the log (base64) and in the "boot" artifact.
       - name: Boot the ISO in a virtual machine
+        if: ${{ !inputs.page_only }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 ovmf python3-pil >/dev/null
@@ -83,6 +88,7 @@ jobs:
           base64 -w 2000 boot/boot.jpg | sed 's/^/IMG:/'
 
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.page_only }}
         with: { name: boot, path: boot/boot.jpg, retention-days: 14 }
 
       - name: Publish on the website
@@ -91,10 +97,12 @@ jobs:
           FTP_USER: ${{ secrets.MIKILINUX_FTP_USER }}
           FTP_PASSWORD: ${{ secrets.MIKILINUX_FTP_PASSWORD }}
           FTP_DIR: ${{ vars.MIKILINUX_FTP_DIR }}
+          PAGE_ONLY: ${{ inputs.page_only }}
         run: |
           if [ -z "$FTP_HOST" ]; then
               echo "No FTP secrets: the ISO is only kept as an artifact."
               exit 0
           fi
+          sudo apt-get update -qq
           sudo apt-get install -y lftp >/dev/null
           iso-mikilinux/upload.sh "${{ steps.iso.outputs.path }}"

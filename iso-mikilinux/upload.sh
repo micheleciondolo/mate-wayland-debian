@@ -38,6 +38,15 @@ put_checked() {
     return 1
 }
 
+# PAGE_ONLY=true: the ISO is there already, only the page has changed.
+if [ "${PAGE_ONLY:-}" = true ]; then
+    ftp "cd \"$dir\"; cls -1 \"$name\"" >/dev/null
+    ftp "cd \"$dir\"; rm -f index.html"
+    put_checked "$page/index.html" index.html
+    echo "Page published: $dir/index.html"
+    exit 0
+fi
+
 # The ISO goes up under a temporary name (.part), resumed if a connection
 # drops, until the server has exactly as many bytes as the ISO; only then
 # does it replace a same-named ISO (a second build on the same day).
