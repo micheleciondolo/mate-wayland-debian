@@ -4,12 +4,12 @@
 On Wayland mate-panel follows the pointer only while it is over the thin
 panel, so moving items by dragging goes in jumps. This window does the
 same job from a list: order the items, choose the side they stick to
-(left, centre, right), add applets, launchers and other objects, remove
-them, set the panel height and, for items on the left, the position in
-pixels from the left edge.
+(left, centre, right), add applets, launchers and other objects, separate
+or remove them, and set the panel height. Since 1.29.3 mate-panel places
+items by their order only, so there are no positions in pixels.
 
 Everything is read from and written to mate-panel's own settings
-(org.mate.panel and its per-object schemas); _("Applica", "Apply") writes them and
+(org.mate.panel and its per-object schemas); "Applica" (Apply) writes them and
 restarts the panel so it lays itself out again.
 """
 
@@ -121,14 +121,6 @@ class Item:
     def zone(self, value):
         self.values["pack-type"] = value
 
-    @property
-    def position(self):
-        return self.values.get("position", 0)
-
-    @position.setter
-    def position(self, value):
-        self.values["position"] = int(value)
-
     def title(self, catalog):
         kind = self.values.get("object-type")
         if kind == "applet":
@@ -183,7 +175,7 @@ def launcher_app(location):
         return None
 
 
-KEYS = ("object-type", "toplevel-id", "pack-type", "pack-index", "position",
+KEYS = ("object-type", "toplevel-id", "pack-type", "pack-index",
         "applet-iid", "launcher-location", "action-type", "locked")
 
 
@@ -231,14 +223,15 @@ class PanelModel:
             n += 1
         return "object-%d" % n
 
-    def add(self, toplevel, zone, values):
+    def add(self, toplevel, zone, values, after=None):
         item = Item(self.new_id(), dict(values), new=True)
         ordered = self.items_on(toplevel, zone)
         item.values.update({"toplevel-id": toplevel, "pack-type": zone,
-                            "position": 0, "locked": False})
+                            "locked": False})
         self.items.append(item)
-        # New objects go at the right-hand end of their zone.
-        self.renumber(toplevel, zone, ordered + [item])
+        # After the given item, or at the right-hand end of the zone.
+        at = ordered.index(after) + 1 if after in ordered else len(ordered)
+        self.renumber(toplevel, zone, ordered[:at] + [item] + ordered[at:])
         return item
 
     def remove(self, item):
@@ -259,7 +252,7 @@ class PanelModel:
                     if key == "action-type" and item.values.get("object-type") != "action":
                         continue
                     s.set_string(key, value)
-                elif key in ("pack-index", "position"):
+                elif key == "pack-index":
                     s.set_int(key, int(value))
                 elif key == "locked":
                     s.set_boolean(key, bool(value))
@@ -442,19 +435,14 @@ class Window(Gtk.ApplicationWindow):
         self.btn_remove = self._button("list-remove-symbolic", _("Togli dal pannello", "Remove from the panel"), self._remove)
         for b in (self.btn_up, self.btn_down, self.btn_left, self.btn_right, self.btn_remove):
             tools.pack_start(b, False, False, 0)
-        tools.pack_start(Gtk.Label(label=_("   Posizione dal bordo sinistro (px):", "   Distance from the left edge (px):")), False, False, 0)
-        self.position = Gtk.SpinButton.new_with_range(0, 8000, 1)
-        self.position.set_tooltip_text(
-            _("0 = attaccato all'elemento precedente.\n"
-              "Un numero più grande lo sposta a quel pixel dal bordo sinistro\n"
-              "(se non si sovrappone all'elemento prima).\n"
-              "Solo per gli elementi a sinistra.",
-              "0 = right after the previous item.\n"
-              "A larger number moves it to that pixel from the left edge\n"
-              "(if it does not cover the item before it).\n"
-              "Only for items on the left."))
-        self.position.connect("value-changed", self._position_changed)
-        tools.pack_start(self.position, False, False, 0)
+        separator = Gtk.Button.new_with_label(_("Inserisci separatore", "Insert separator"))
+        separator.set_tooltip_text(
+            _("Mette un piccolo spazio (10 pixel) dopo l'elemento scelto.\n"
+              "Per uno spazio più grande, inseriscine più di uno.",
+              "Puts a small space (10 pixels) after the chosen item.\n"
+              "For a larger space, insert more than one."))
+        separator.connect("clicked", self._separator)
+        tools.pack_start(separator, False, False, 12)
         add = Gtk.Button.new_with_label(_("Aggiungi…", "Add…"))
         add.connect("clicked", self._add)
         tools.pack_end(add, False, False, 0)
@@ -535,22 +523,15 @@ class Window(Gtk.ApplicationWindow):
                 row = Gtk.ListBoxRow()
                 box = Gtk.Box(spacing=8, margin=4)
                 box.pack_start(icon_image(item.icon(self.catalog), Gtk.IconSize.MENU), False, False, 0)
-                label = Gtk.Label(label=self._row_text(item, zone), xalign=0,
+                label = Gtk.Label(label=item.title(self.catalog), xalign=0,
                                   ellipsize=Pango.EllipsizeMode.END)
                 box.pack_start(label, True, True, 0)
                 row.add(box)
                 row.item = item
-                row.label = label
                 lb.add(row)
                 if item is keep:
                     lb.select_row(row)
             lb.show_all()
-
-    def _row_text(self, item, zone):
-        text = item.title(self.catalog)
-        if zone == "start" and item.position:
-            text += "  ·  %d px" % item.position
-        return text
 
     def _on_selected(self, lb, row, zone):
         if self.refreshing:
@@ -568,10 +549,6 @@ class Window(Gtk.ApplicationWindow):
             b.set_sensitive(has)
         self.btn_left.set_sensitive(has and zone != "start")
         self.btn_right.set_sensitive(has and zone != "end")
-        self.position.handler_block_by_func(self._position_changed)
-        self.position.set_sensitive(has and zone == "start")
-        self.position.set_value(item.position if has and zone == "start" else 0)
-        self.position.handler_unblock_by_func(self._position_changed)
 
     # actions
     def _move(self, step):
@@ -598,8 +575,6 @@ class Window(Gtk.ApplicationWindow):
         # Coming from the left goes first in the new zone; from the right, last.
         target = target + [item] if step < 0 else [item] + target
         self.model.renumber(self.toplevel, new_zone, target)
-        if new_zone != "start":
-            item.position = 0
         self._changed()
         self._refresh(keep=item)
 
@@ -612,17 +587,11 @@ class Window(Gtk.ApplicationWindow):
         self._changed()
         self._refresh()
 
-    def _position_changed(self, spin):
+    def _separator(self, _button):
         zone, item = self._selected()
-        if item is None or zone != "start":
-            return
-        item.position = spin.get_value_as_int()
+        new = self.model.add(self.toplevel, zone or "start", {"object-type": "separator"}, after=item)
         self._changed()
-        # Only the selected row's text changes: no rebuild while the +/-
-        # button is held.
-        row = self.lists[zone].get_selected_row()
-        if row is not None:
-            row.label.set_text(self._row_text(item, zone))
+        self._refresh(keep=new)
 
     def _height_changed(self, spin):
         self.model.heights[self.toplevel] = spin.get_value_as_int()

@@ -125,8 +125,7 @@ def read_panels():
         if where and thing.get_string("object-type") == "launcher" \
                 and starts_menu(thing.get_string("launcher-location")):
             distance = thing.get_int("pack-index") * where[1]
-            button = (where[0], thing.get_string("pack-type"),
-                      max(distance, thing.get_int("position")))
+            button = (where[0], thing.get_string("pack-type"), distance)
             break
     return list(toplevels.values()), button
 
