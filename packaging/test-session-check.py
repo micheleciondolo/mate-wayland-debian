@@ -77,6 +77,14 @@ if x:
     check(seen[1] < 0.0005, "a click elsewhere closes it")
     check(seen[2] > 0.0015, "it opens again")
     check(seen[3] < 0.0005, "a click on the icon closes it")
+def busy(name):
+    """How many colours the bottom panel has where the space should be."""
+    return len(picture(name).crop((60, 700, 320, 716)).getcolors(65536))
+
+
+print("space: %d colours, %d when narrow" % (busy("7-moved.png"), busy("s1.png")))
+check(busy("7-moved.png") <= 4, "the space makes room before the window list")
+check(busy("s1.png") > 4, "it follows its width at once")
 moved = changed("7-moved.png", "8-menu-moved.png", (760, 200, 1280, 660))
 print("menu: %.2f at the bottom right" % moved)
 check(moved > 0.1, "the menu follows its button")

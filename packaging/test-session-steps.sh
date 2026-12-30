@@ -40,12 +40,22 @@ for o in $(gsettings get org.mate.panel object-id-list | tr -d "[],'"); do
     gsettings get $s launcher-location | grep -q mikilinux-menu || continue
     gsettings set $s toplevel-id bottom; gsettings set $s pack-type end; gsettings set $s pack-index 1
 done
+# A "Spazio" of 300 pixels before the window list, on the panel at the bottom.
+O=org.mate.panel.object:/org/mate/panel/objects
+gsettings set $O/window-list/ pack-index 2
+gsettings set $O/spazio/ object-type applet; gsettings set $O/spazio/ toplevel-id bottom
+gsettings set $O/spazio/ applet-iid MikilinuxSpaceFactory::MikilinuxSpace
+gsettings set $O/spazio/ pack-type start; gsettings set $O/spazio/ pack-index 1
+W=org.mikilinux.panel.space:/org/mate/panel/objects/spazio/prefs/
+gsettings set $W width 300
+gsettings set org.mate.panel object-id-list "$(gsettings get org.mate.panel object-id-list | sed "s/]$/, 'spazio']/")"
 # Sound without a sound card, so that the restarted panel has a volume icon.
 pipewire & sleep 1; wireplumber & pipewire-pulse & sleep 2
 pactl load-module module-null-sink media.class=Audio/Sink sink_name=prova
 pactl set-default-sink prova
 sleep 1; mate-panel --replace >/dev/null 2>&1 &
 sleep 8; grim $T/7-moved.png
+gsettings set $W width 10; sleep 1; grim $T/s1.png; gsettings set $W width 300; sleep 1
 wtype -k Super_L; sleep 2; grim $T/8-menu-moved.png
 wtype -k Super_L; sleep 1
 # The volume icon is where scrolling changes the volume. Its slider opens

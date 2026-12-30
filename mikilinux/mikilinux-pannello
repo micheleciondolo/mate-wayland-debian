@@ -4,9 +4,10 @@
 On Wayland mate-panel follows the pointer only while it is over the thin
 panel, so moving items by dragging goes in jumps. This window does the
 same job from a list: order the items, choose the side they stick to
-(left, centre, right), add applets, launchers and other objects, separate
+(left, centre, right), add applets, launchers and other objects, space
 or remove them, and set the panel height. Since 1.29.3 mate-panel places
-items by their order only, so there are no positions in pixels.
+items by their order only; "Spazio", an item of ours, makes room between
+them, as many pixels wide as wanted.
 
 Everything is read from and written to mate-panel's own settings
 (org.mate.panel and its per-object schemas); "Applica" (Apply) writes them and
@@ -31,6 +32,9 @@ def _(italian, english):
 
 
 PANEL_SCHEMA = "org.mate.panel"
+SPACE = "MikilinuxSpaceFactory::MikilinuxSpace"
+SPACE_SCHEMA = "org.mikilinux.panel.space"
+HAS_SPACE = Gio.SettingsSchemaSource.get_default().lookup(SPACE_SCHEMA, True) is not None
 OBJECT_SCHEMA = "org.mate.panel.object"
 TOPLEVEL_SCHEMA = "org.mate.panel.toplevel"
 OBJECT_PATH = "/org/mate/panel/objects/%s/"
@@ -62,6 +66,11 @@ ACTION_NAMES = {
 
 def object_settings(oid):
     return Gio.Settings.new_with_path(OBJECT_SCHEMA, OBJECT_PATH % oid)
+
+
+def space_settings(oid):
+    """Where the panel keeps the settings of a "Spazio" (see spazio/)."""
+    return Gio.Settings.new_with_path(SPACE_SCHEMA, OBJECT_PATH % oid + "prefs/")
 
 
 def toplevel_settings(tid):
@@ -112,6 +121,13 @@ class Item:
         self.oid = oid
         self.values = values          # key -> value, as in the settings
         self.new = new
+        self.width = 0                # of a "Spazio"
+        if self.is_space:
+            self.width = 40 if new else space_settings(oid).get_int("width")
+
+    @property
+    def is_space(self):
+        return self.values.get("applet-iid") == SPACE and HAS_SPACE
 
     @property
     def zone(self):
@@ -126,6 +142,8 @@ class Item:
         if kind == "applet":
             iid = self.values.get("applet-iid", "")
             info = catalog.get(iid)
+            if self.is_space:
+                return _("Spazio", "Space") + "  ·  %d px" % self.width
             return info["name"] if info else iid.split("::")[-1]
         if kind == "launcher":
             app = launcher_app(self.values.get("launcher-location", ""))
@@ -259,6 +277,8 @@ class PanelModel:
                 else:
                     s.set_string(key, value)
             s.apply()
+            if item.is_space:
+                space_settings(item.oid).set_int("width", item.width)
         for t, size in self.heights.items():
             toplevel_settings(t).set_int("size", int(size))
         ids = [i.oid for i in self.items]
@@ -435,14 +455,17 @@ class Window(Gtk.ApplicationWindow):
         self.btn_remove = self._button("list-remove-symbolic", _("Togli dal pannello", "Remove from the panel"), self._remove)
         for b in (self.btn_up, self.btn_down, self.btn_left, self.btn_right, self.btn_remove):
             tools.pack_start(b, False, False, 0)
-        separator = Gtk.Button.new_with_label(_("Inserisci separatore", "Insert separator"))
-        separator.set_tooltip_text(
-            _("Mette un piccolo spazio (10 pixel) dopo l'elemento scelto.\n"
-              "Per uno spazio più grande, inseriscine più di uno.",
-              "Puts a small space (10 pixels) after the chosen item.\n"
-              "For a larger space, insert more than one."))
-        separator.connect("clicked", self._separator)
-        tools.pack_start(separator, False, False, 12)
+        space = Gtk.Button.new_with_label(_("Inserisci spazio", "Insert space"))
+        space.set_tooltip_text(_("Mette uno spazio vuoto dopo l'elemento scelto.",
+                                 "Puts an empty space after the chosen item."))
+        space.connect("clicked", self._space)
+        tools.pack_start(space, False, False, 12)
+        tools.pack_start(Gtk.Label(label=_("Larghezza dello spazio (px):", "Width of the space (px):")), False, False, 0)
+        self.width = Gtk.SpinButton.new_with_range(1, 4000, 10)
+        self.width.set_tooltip_text(_("Scegli uno spazio nell'elenco per cambiarne la larghezza.",
+                                      "Choose a space in the list to change its width."))
+        self.width.connect("value-changed", self._width_changed)
+        tools.pack_start(self.width, False, False, 0)
         add = Gtk.Button.new_with_label(_("Aggiungi…", "Add…"))
         add.connect("clicked", self._add)
         tools.pack_end(add, False, False, 0)
@@ -528,6 +551,7 @@ class Window(Gtk.ApplicationWindow):
                 box.pack_start(label, True, True, 0)
                 row.add(box)
                 row.item = item
+                row.label = label
                 lb.add(row)
                 if item is keep:
                     lb.select_row(row)
@@ -549,6 +573,11 @@ class Window(Gtk.ApplicationWindow):
             b.set_sensitive(has)
         self.btn_left.set_sensitive(has and zone != "start")
         self.btn_right.set_sensitive(has and zone != "end")
+        space = has and item.is_space
+        self.width.handler_block_by_func(self._width_changed)
+        self.width.set_sensitive(space)
+        self.width.set_value(item.width if space else 1)
+        self.width.handler_unblock_by_func(self._width_changed)
 
     # actions
     def _move(self, step):
@@ -587,11 +616,24 @@ class Window(Gtk.ApplicationWindow):
         self._changed()
         self._refresh()
 
-    def _separator(self, _button):
+    def _space(self, _button):
         zone, item = self._selected()
-        new = self.model.add(self.toplevel, zone or "start", {"object-type": "separator"}, after=item)
+        new = self.model.add(self.toplevel, zone or "start",
+                             {"object-type": "applet", "applet-iid": SPACE}, after=item)
         self._changed()
         self._refresh(keep=new)
+
+    def _width_changed(self, spin):
+        zone, item = self._selected()
+        if item is None or not item.is_space:
+            return
+        item.width = spin.get_value_as_int()
+        self._changed()
+        # Only the selected row's text changes: no rebuild while the +/-
+        # button is held.
+        row = self.lists[zone].get_selected_row()
+        if row is not None:
+            row.label.set_text(item.title(self.catalog))
 
     def _height_changed(self, spin):
         self.model.heights[self.toplevel] = spin.get_value_as_int()

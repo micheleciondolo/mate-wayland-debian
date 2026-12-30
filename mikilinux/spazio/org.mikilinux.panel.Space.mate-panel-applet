@@ -1,0 +1,14 @@
+[Applet Factory]
+Id=MikilinuxSpaceFactory
+InProcess=true
+Location=/usr/lib/mikilinux/libmikilinux-spazio.so
+Name=Mikilinux Space Factory
+Description=Empty space for the panel
+
+[MikilinuxSpace]
+Name=Space
+Name[it]=Spazio
+Description=Empty space between the panel's items
+Description[it]=Spazio vuoto tra gli elementi del pannello
+Icon=object-flip-horizontal
+Platforms=X11;Wayland;

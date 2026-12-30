@@ -22,6 +22,16 @@ install -Dm644 "$here/mikilinux/mikilinux-menu-autostart.desktop" "$root/etc/xdg
 # Panel settings without dragging (dragging on the panel jumps on Wayland).
 install -Dm755 "$here/mikilinux/mikilinux-pannello" "$root/usr/bin/mikilinux-pannello"
 install -Dm644 "$here/mikilinux/mikilinux-pannello.desktop" "$root/usr/share/applications/mikilinux-pannello.desktop"
+# "Spazio", the panel item that makes room between others: C, loaded by the
+# panel. Built against the mate-panel that build-all.sh has just built (amd64
+# only, like satty in mate-wayland-desktop).
+mkdir -p "$root/usr/lib/mikilinux"
+# shellcheck disable=SC2046
+cc -O2 -Wall -Werror -shared -fPIC -o "$root/usr/lib/mikilinux/libmikilinux-spazio.so" \
+    "$here/mikilinux/spazio/spazio.c" $(pkg-config --cflags --libs libmatepanelapplet-4.0)
+strip --strip-unneeded "$root/usr/lib/mikilinux/libmikilinux-spazio.so"
+install -Dm644 "$here/mikilinux/spazio/org.mikilinux.panel.Space.mate-panel-applet" "$root/usr/share/mate-panel/applets/org.mikilinux.panel.Space.mate-panel-applet"
+install -Dm644 "$here/mikilinux/spazio/org.mikilinux.panel.space.gschema.xml" "$root/usr/share/glib-2.0/schemas/org.mikilinux.panel.space.gschema.xml"
 # Power (idle lock, screens off, sleep) and touchpad/mouse settings.
 install -Dm755 "$here/mikilinux/mikilinux-impostazioni" "$root/usr/bin/mikilinux-impostazioni"
 install -Dm644 "$here/mikilinux/mikilinux-impostazioni.desktop" "$root/usr/share/applications/mikilinux-impostazioni.desktop"
@@ -56,7 +66,7 @@ Package: mikilinux-settings
 Version: $version
 Architecture: all
 Maintainer: Michele Ippoliti <micheleciondolo@users.noreply.github.com>
-Depends: mate-wayland-desktop, arc-theme, papirus-icon-theme, breeze-cursor-theme, python3-gi, gir1.2-gtk-3.0, gir1.2-gtklayershell-0.1, libglib2.0-bin, pkexec | policykit-1
+Depends: mate-wayland-desktop, mate-panel (>= 1.29.3), arc-theme, papirus-icon-theme, breeze-cursor-theme, python3-gi, gir1.2-gtk-3.0, gir1.2-gtklayershell-0.1, libglib2.0-bin, pkexec | policykit-1
 Recommends: blueman, gparted, gnome-disk-utility, x11-xserver-utils, caja-open-terminal, network-manager-applet, pavucontrol, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk, mate-indicator-applet, gvfs-backends, mate-system-monitor, power-profiles-daemon
 Section: x11
 Priority: optional
