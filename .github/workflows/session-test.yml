@@ -1,13 +1,10 @@
 # Runs the whole Mikilinux session, from the published packages, on Debian
-# forky without a screen (see packaging/test-session.sh). By hand, or when
-# the test changes. The screenshots are printed in the log (base64).
+# forky without a screen (see packaging/test-session.sh). By hand: every
+# publication runs the same test on the new packages first. The screenshots are printed in the log (base64).
 name: Session test
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/session-test.yml', 'packaging/test-session*']
 
 permissions:
   contents: read

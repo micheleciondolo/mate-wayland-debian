@@ -55,7 +55,8 @@ CATEGORIES = [
 ]
 DEFAULT_FAVOURITES = ["librewolf.desktop", "caja-browser.desktop", "mate-terminal.desktop",
                       "mikilinux-impostazioni.desktop", "matecc.desktop"]
-HIDDEN = {"mikilinux-menu.desktop"}
+# The screen saver's settings do nothing here: gtklock locks the screen.
+HIDDEN = {"mikilinux-menu.desktop", "mate-screensaver-preferences.desktop"}
 
 CSS = b"""
 window.mikilinux-backdrop { background: transparent; }
@@ -75,6 +76,14 @@ def fold(text):
     """Lower case without accents, for searching."""
     text = unicodedata.normalize("NFKD", text or "")
     return "".join(c for c in text if not unicodedata.combining(c)).casefold()
+
+
+def wanted_in_menu(info):
+    """False for what is not a program of its own, like the screen savers,
+    which are entries for the screen saver's settings to choose from."""
+    return (isinstance(info, Gio.DesktopAppInfo) and info.should_show()
+            and info.get_id() not in HIDDEN
+            and "Screensaver" not in (info.get_categories() or "").split(";"))
 
 
 def category_of(info):
@@ -359,7 +368,7 @@ class Menu:
                 row.destroy()
         self.rows = []
         for info in Gio.AppInfo.get_all():
-            if isinstance(info, Gio.DesktopAppInfo) and info.should_show() and info.get_id() not in HIDDEN:
+            if wanted_in_menu(info):
                 row = AppRow(info)
                 self.rows.append(row)
                 self.apps.add(row)
