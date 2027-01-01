@@ -85,6 +85,7 @@ def busy(name):
 print("space: %d colours, %d when narrow" % (busy("7-moved.png"), busy("s1.png")))
 check(busy("7-moved.png") <= 4, "the space makes room before the window list")
 check(busy("s1.png") > 4, "it follows its width at once")
+check(read("clipboard").strip() == "false", "MATE's clipboard manager is off")
 moved = changed("7-moved.png", "8-menu-moved.png", (760, 200, 1280, 660))
 print("menu: %.2f at the bottom right" % moved)
 check(moved > 0.1, "the menu follows its button")

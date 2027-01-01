@@ -46,6 +46,7 @@ gsettings set $O/window-list/ pack-index 2
 gsettings set $O/spazio/ object-type applet; gsettings set $O/spazio/ toplevel-id bottom
 gsettings set $O/spazio/ applet-iid MikilinuxSpaceFactory::MikilinuxSpace
 gsettings set $O/spazio/ pack-type start; gsettings set $O/spazio/ pack-index 1
+gsettings get org.mate.SettingsDaemon.plugins.clipboard active > $T/clipboard
 W=org.mikilinux.panel.space:/org/mate/panel/objects/spazio/prefs/
 gsettings set $W width 300
 gsettings set org.mate.panel object-id-list "$(gsettings get org.mate.panel object-id-list | sed "s/]$/, 'spazio']/")"

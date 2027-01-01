@@ -50,3 +50,9 @@ draw-user-backgrounds=false
 theme-name='Arc-Dark'
 icon-theme-name='Papirus-Dark'
 cursor-theme-name='breeze_cursors'
+
+# MATE's clipboard manager asks for a copied image in every format at once,
+# and the browser or Telegram freezes for seconds while it converts it. Off:
+# copying works the same, but paste before closing the program copied from.
+[org.mate.SettingsDaemon.plugins.clipboard]
+active=false
